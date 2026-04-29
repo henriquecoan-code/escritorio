@@ -1,1 +1,184 @@
-<!-- Conteudo removido do historico: esta versao continha dados de clientes. -->
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https:; script-src 'self' https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.gstatic.com https://*.firebaseapp.com; font-src 'self' https: data:;">
+<title>Oliveira &amp; Benedet &#8212; Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="styles/dashboard.css">
+</head>
+<body>
+
+<div id="app" style="opacity:1;transition:opacity .5s ease .1s">
+
+  <header class="hd">
+    <img id="hd-logo" class="hd-logo" alt="Oliveira &amp; Benedet">
+    <div class="hd-right">
+      <div class="chip" id="period-chip">2026</div>
+      <span id="ts"></span>
+      <div class="nav-tabs">
+        <button class="nav-tab on" id="tab-dash" data-view="dash">Dashboard</button>
+        <button class="nav-tab"   id="tab-ct" data-view="ct">Contratos</button>
+        <button class="nav-tab"   id="tab-cfg" data-view="cfg">Configura&#231;&#245;es</button>
+      </div>
+      <span class="auth-user" id="auth-user" title=""></span>
+      <button class="btn sm" id="auth-logout-btn">Sair</button>
+      <button class="btn primary" id="open-new-contract-btn">+ Novo Contrato</button>
+    </div>
+  </header>
+
+  <!-- SYNC BAR -->
+  <div class="sync-bar" id="sync-bar">
+    <div class="sdot" id="sdot"></div>
+    <span class="slbl" id="slbl"></span>
+    <span id="sdet" style="color:var(--t3)"></span>
+    <div class="sync-acts">
+      <button class="sync-btn" id="sync-now-btn">&#8635; Atualizar</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="view-dash" class="view on">
+    <div class="month-bar" id="month-bar">
+      <span class="month-bar-label">Visualizar:</span>
+      <button class="month-pill active" id="pill-all" data-month="all">Acumulado Total</button>
+      <div class="month-divider"></div>
+      <div id="month-pills"></div>
+      <span class="month-bar-info" id="month-bar-info"></span>
+    </div>
+    <div class="kpi-row" id="kpi-row"></div>
+    <div class="sl"><div class="sl-line"></div><div class="sl-txt">Evolução &amp; Volume</div><div class="sl-line"></div></div>
+    <div class="gw">
+      <div class="card fu" style="animation-delay:.04s"><div class="ct">Contratos por Mês</div><div style="height:210px"><canvas id="evolChart"></canvas></div></div>
+      <div class="card fu" style="animation-delay:.08s"><div class="ct">Detalhamento Mensal</div><div class="mc-wrap" id="mc-wrap" style="min-height:210px"></div></div>
+    </div>
+    <div class="sl"><div class="sl-line"></div><div class="sl-txt">Advogados &amp; Áreas</div><div class="sl-line"></div></div>
+    <div class="gnw">
+      <div class="card fu" style="animation-delay:.1s">
+        <div class="ct">Ranking &#8212; Advogado Respons&#225;vel <span style="font-size:10px;color:var(--t3);font-style:italic">clique na foto para alterar</span></div>
+        <div class="photo-rank" id="photo-rank"></div>
+      </div>
+      <div class="card fu" style="animation-delay:.13s"><div class="ct">Contratos por Area <span class="ct-n" id="area-total">--</span></div><div class="hbar-list" id="hbar-area"></div></div>
+    </div>
+    <div class="sl"><div class="sl-line"></div><div class="sl-txt">Tipo de Contrato · Tipo de Ação · Origem</div><div class="sl-line"></div></div>
+    <div class="g3">
+      <div class="card fu" style="animation-delay:.15s"><div class="ct">Tipo de Contrato <span class="ct-n" id="tipo-total">--</span></div><div class="dw"><div style="height:170px;width:170px;flex-shrink:0"><canvas id="tipoChart"></canvas></div><div class="dleg" id="tipo-leg"></div></div></div>
+      <div class="card fu" style="animation-delay:.18s"><div class="ct">Tipos de A&#231;&#227;o &#8212; Top 10 <span class="ct-n" id="acao-total">--</span></div><div class="hbar-list" id="hbar-acao"></div></div>
+      <div class="card fu" style="animation-delay:.21s"><div class="ct">Origem do Lead <span class="ct-n" id="orig-total">--</span></div><div class="dw"><div style="height:170px;width:170px;flex-shrink:0"><canvas id="origChart"></canvas></div><div class="dleg" id="orig-leg"></div></div></div>
+    </div>
+    <div class="sl"><div class="sl-line"></div><div class="sl-txt">Advogado &#215; M&#234;s · Resumo</div><div class="sl-line"></div></div>
+    <div class="gnw">
+      <div class="card fu" style="animation-delay:.23s"><div class="ct">Contratos por Advogado - por Mes</div><div style="height:240px"><canvas id="advChart"></canvas></div></div>
+      <div class="card fu" style="animation-delay:.26s"><div class="ct">Resumo Executivo</div><table class="stbl" id="sum-tbl"></table></div>
+    </div>
+  </div>
+
+  <!-- CONTRATOS -->
+  <div id="view-ct" class="view">
+    <div class="tbar">
+      <h2>Contratos <span style="font-size:14px;color:var(--t3);font-family:inherit" id="ct-count"></span></h2>
+      <div class="t-tools">
+        <input class="sb" id="srch" placeholder="Buscar...">
+        <select class="fsel" id="ff-mes"><option value="">Todos os meses</option></select>
+        <select class="fsel" id="ff-area"><option value="">Todas as áreas</option></select>
+        <select class="fsel" id="ff-adv"><option value="">Todos os adv.</option></select>
+        <select class="fsel" id="ff-status"><option value="">Todos status</option></select>
+        <button class="btn sm" id="clear-filters-btn">&#10005; Limpar</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="ctbl">
+        <thead><tr>
+          <th data-col="data">Data</th>
+          <th data-col="cliente">Cliente</th>
+          <th data-col="mes">Mês</th>
+          <th data-col="area">Área</th>
+          <th data-col="acao">Tipo de Ação</th>
+          <th data-col="tipo">Tipo Contrato</th>
+          <th data-col="adv">Advogado</th>
+          <th data-col="origem">Origem</th>
+          <th data-col="status">Status</th>
+          <th class="no-sort" style="width:76px">Ações</th>
+        </tr></thead>
+        <tbody id="ctbody"></tbody>
+      </table>
+    </div>
+    <div class="pag"><div class="pag-info" id="pag-info"></div><div class="pag-btns" id="pag-btns"></div></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="view-cfg" class="view">
+    <div class="cfg-header"><h2>Configura&#231;&#245;es</h2><p>Gerencie as listas de op&#231;&#245;es. Itens em uso n&#227;o podem ser removidos.</p></div>
+    <div class="cfg-grid">
+      <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#127963;</span><div><div class="cfg-title">Áreas Jurídicas</div><div class="cfg-sub" id="cnt-areas"></div></div></div><div class="cfg-items" id="lst-areas"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-areas" placeholder="Nova área..." maxlength="50"><button class="btn primary sm" data-cfg-add-key="areas">+</button></div></div>
+      <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#9889;</span><div><div class="cfg-title">Tipos de Ação</div><div class="cfg-sub" id="cnt-acoes"></div></div></div><div class="cfg-items" id="lst-acoes"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-acoes" placeholder="Novo tipo de ação..." maxlength="60"><button class="btn primary sm" data-cfg-add-key="acoes">+</button></div></div>
+      <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128100;</span><div><div class="cfg-title">Advogados</div><div class="cfg-sub" id="cnt-advs"></div></div></div><div class="cfg-items" id="lst-advs"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-advs" placeholder="Nome do advogado..." maxlength="40"><button class="btn primary sm" data-cfg-add-key="advs">+</button></div></div>
+      <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128203;</span><div><div class="cfg-title">Tipos de Contrato</div><div class="cfg-sub" id="cnt-tipos"></div></div></div><div class="cfg-items" id="lst-tipos"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-tipos" placeholder="Novo tipo..." maxlength="40"><button class="btn primary sm" data-cfg-add-key="tipos">+</button></div></div>
+      <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128225;</span><div><div class="cfg-title">Origens do Lead</div><div class="cfg-sub" id="cnt-origens"></div></div></div><div class="cfg-items" id="lst-origens"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-origens" placeholder="Nova origem..." maxlength="40"><button class="btn primary sm" data-cfg-add-key="origens">+</button></div></div>
+      <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128197;</span><div><div class="cfg-title">Meses de Referência</div><div class="cfg-sub" id="cnt-meses"></div></div></div><div class="cfg-items" id="lst-meses"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-meses" placeholder="Ex: Maio..." maxlength="20"><button class="btn primary sm" data-cfg-add-key="meses">+</button></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay">
+<div class="mbox">
+  <div class="mhd"><h2 id="m-title">Novo Contrato</h2><button class="mcl" id="close-modal-x-btn">&times;</button></div>
+  <input type="hidden" id="m-uid">
+  <div class="form-body">
+    <div class="form-section"><div class="form-section-title">Identificação</div>
+      <div class="frow"><div class="field"><label>Data</label><input type="date" id="m-data"></div><div class="field"><label>Mês de Referência</label><select id="m-mes"></select></div></div>
+      <div class="field"><label>Nome do Cliente <span class="req">*</span></label><input type="text" id="m-cliente" placeholder="Nome completo"></div>
+    </div>
+    <div class="form-section"><div class="form-section-title">Classificação Jurídica</div>
+      <div class="frow"><div class="field"><label>Área Jurídica</label><select id="m-area"></select></div><div class="field"><label>Tipo de Ação</label><select id="m-acao"></select></div></div>
+    </div>
+    <div class="form-section"><div class="form-section-title">Contrato &amp; Captação</div>
+      <div class="frow"><div class="field"><label>Tipo de Contrato</label><select id="m-tipo"></select></div><div class="field"><label>Origem do Lead</label><select id="m-orig"></select></div></div>
+    </div>
+    <div class="form-section"><div class="form-section-title">Responsável &amp; Status</div>
+      <div class="frow"><div class="field"><label>Advogado Responsável</label><select id="m-adv"></select></div><div class="field"><label>Status</label><select id="m-stat"></select></div></div>
+    </div>
+    <div class="form-section"><div class="form-section-title">Observações</div>
+      <div class="field"><textarea id="m-obs" placeholder="Notas adicionais..."></textarea></div>
+    </div>
+  </div>
+  <div class="mfoot"><button class="btn" id="cancel-modal-btn">Cancelar</button><button class="btn primary" id="save-contract-btn">Salvar</button></div>
+</div>
+</div>
+
+<div class="del-overlay" id="del-ov">
+<div class="del-box">
+  <h3>Confirmar Exclus&#227;o</h3><p id="del-msg"></p>
+  <div class="del-acts"><button class="btn" id="cancel-del-btn">Cancelar</button><button class="btn danger" id="del-btn">Excluir</button></div>
+</div>
+</div>
+
+<div class="auth-overlay" id="auth-overlay">
+  <div class="auth-box">
+    <div class="auth-title">Acesso ao Dashboard</div>
+    <div class="auth-sub">Entre com email e senha para acessar os dados no Firebase.</div>
+    <div class="auth-fields">
+      <input class="auth-input" id="auth-email" type="email" placeholder="Email">
+      <input class="auth-input" id="auth-password" type="password" placeholder="Senha">
+    </div>
+    <div class="auth-actions">
+      <button class="btn primary" id="auth-login-btn">Entrar</button>
+    </div>
+    <div class="auth-err" id="auth-err"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="photo-inputs" style="display:none"></div>
+
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="scripts/dashboard.js"></script>
+</body>
+</html>
+
+
