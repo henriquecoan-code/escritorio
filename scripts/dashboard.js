@@ -1211,6 +1211,10 @@ function renderDash(){
       <div style="font-size:9px;color:var(--t3);margin-top:2px">${receb} recebidos</div>
       ${tag}</div>`;
   });
+  // Mostra o mês selecionado (ou os mais recentes) na área rolável
+  const amEl=activeMonth?mc.querySelector('.mc.am'):null;
+  if(amEl)mc.scrollLeft=amEl.offsetLeft-mc.offsetLeft-(mc.clientWidth-amEl.offsetWidth)/2;
+  else mc.scrollLeft=mc.scrollWidth;
   // Line
   const ec=document.getElementById('evolChart').getContext('2d');
   const gr=ec.createLinearGradient(0,0,0,200);gr.addColorStop(0,'rgba(201,168,76,.2)');gr.addColorStop(1,'rgba(201,168,76,0)');
