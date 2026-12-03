@@ -59,6 +59,15 @@ let unsubClientes=null;
 let unsubInteracoes=null;
 let unsubConfig=null;
 let firebaseReady=false;
+// Lista de advogados: fonte única em meta/lists.ADVS, gerenciada no módulo Administração.
+let advogados=[];
+async function loadAdvogados(){
+  try{
+    const snap=await fbDb.collection('meta').doc('lists').get();
+    const lista=snap.exists?snap.data()?.ADVS:null;
+    advogados=Array.isArray(lista)?lista.filter(nome=>typeof nome==='string'&&nome.trim()).slice().sort((a,b)=>a.localeCompare(b,'pt-BR')):[];
+  }catch(error){console.warn('Não foi possível carregar a lista de advogados (meta/lists).',error);}
+}
 const OUTBOX_DB='ob-relacionamento-outbox';
 const OUTBOX_STORE='operacoes';
 let pendingOperations=new Map();
@@ -273,7 +282,7 @@ function initFirebase(){
     fbAuth.onAuthStateChanged(user=>{
       currentUser=user||null;
       refreshAuthUI();
-      if(currentUser){firebaseReady=true;setAuth(false);window.OBFirestoreCache?.login(fbDb);startRealtime();}
+      if(currentUser){firebaseReady=true;setAuth(false);window.OBFirestoreCache?.login(fbDb);startRealtime();loadAdvogados();}
       else{firebaseReady=false;[unsubClientes,unsubInteracoes,unsubConfig].forEach(unsub=>unsub?.());setAuth(true);setSync('error','Login necessário','Entre para carregar os dados');}
       window.OBAuthHint?.update(user);
       window.OBFirestoreCache?.watch(fbDb,user);
@@ -326,6 +335,7 @@ document.getElementById('tabs').addEventListener('click',e=>{
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   b.classList.add('active');
   document.getElementById('view-'+b.dataset.view).classList.add('active');
+  togglePeriodBar(b.dataset.view);
   if(b.dataset.view==='dash')renderDash();
   if(b.dataset.view==='sdr')renderSdr();
   if(b.dataset.view==='acoes')renderAcoes();
@@ -334,23 +344,61 @@ document.getElementById('tabs').addEventListener('click',e=>{
   if(b.dataset.view==='cfg')renderCfg();
 });
 
-/* período */
-let period=30;
+/* período global (header) — vale para Visão geral, Por SDR e Interações */
+const PERIOD_VIEWS=['dash','sdr','inter'];
+let period=30;           // preset: 7 | 30 | 90 | 'all'
+let periodFrom='';       // intervalo customizado (ISO yyyy-mm-dd)
+let periodTo='';
+// Modo mês (padrão): mês corrente já selecionado, com ‹ › para voltar/avançar.
+let monthMode=true;
+let periodMonth=todayISO().slice(0,7);   // 'yyyy-mm'
+function shiftMonth(ym,delta){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+delta,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;}
+function monthLabel(ym){const[y,m]=ym.split('-').map(Number);const t=new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ',' ');return t.charAt(0).toUpperCase()+t.slice(1);}
+function monthBounds(ym){const[y,m]=ym.split('-').map(Number);const last=new Date(y,m,0).getDate();return {from:`${ym}-01`,to:`${ym}-${String(last).padStart(2,'0')}`,days:last};}
+function hasCustomRange(){return !monthMode&&!!(periodFrom||periodTo);}
+function inPeriod(s){
+  if(!s)return false;
+  if(monthMode)return s.slice(0,7)===periodMonth;
+  if(hasCustomRange())return (!periodFrom||s>=periodFrom)&&(!periodTo||s<=periodTo);
+  if(period==='all')return true;
+  return daysAgo(s)<=period;
+}
+function renderPeriodViews(){renderDash();renderSdr();renderInter();}
+function syncPeriodUI(){
+  const custom=hasCustomRange();
+  document.querySelectorAll('#period button').forEach(x=>{
+    const p=x.dataset.p==='all'?'all':Number(x.dataset.p);
+    x.classList.toggle('active',!monthMode&&!custom&&p===period);
+  });
+  document.getElementById('monthPill').classList.toggle('active',monthMode);
+  document.getElementById('monthLabel').textContent=monthLabel(periodMonth);
+  if(monthMode){periodFrom=periodTo='';}
+  document.getElementById('periodRange').classList.toggle('active',custom);
+  document.getElementById('periodFrom').value=periodFrom;
+  document.getElementById('periodTo').value=periodTo;
+}
+function togglePeriodBar(view){document.getElementById('globalPeriod').classList.toggle('hidden',!PERIOD_VIEWS.includes(view));}
 document.getElementById('period').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  document.querySelectorAll('#period button').forEach(x=>x.classList.remove('active'));
-  b.classList.add('active');period=b.dataset.p==='all'?'all':Number(b.dataset.p);renderDash();
+  period=b.dataset.p==='all'?'all':Number(b.dataset.p);
+  periodFrom=periodTo='';monthMode=false;
+  syncPeriodUI();renderPeriodViews();
 });
-function inPeriod(s){if(period==='all')return true;return daysAgo(s)<=period;}
-
-/* período — aba Por SDR */
-let periodSdr=30;
-document.getElementById('periodSdr').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  document.querySelectorAll('#periodSdr button').forEach(x=>x.classList.remove('active'));
-  b.classList.add('active');periodSdr=b.dataset.p==='all'?'all':Number(b.dataset.p);renderSdr();
-});
-function inPeriodSdr(s){if(periodSdr==='all')return true;return daysAgo(s)<=periodSdr;}
+function selectMonth(delta){periodMonth=shiftMonth(periodMonth,delta);monthMode=true;syncPeriodUI();renderPeriodViews();}
+document.getElementById('monthPrev').addEventListener('click',()=>selectMonth(-1));
+document.getElementById('monthNext').addEventListener('click',()=>selectMonth(1));
+document.getElementById('monthLabel').addEventListener('click',()=>selectMonth(0));
+function onRangeChange(){
+  monthMode=false;
+  periodFrom=document.getElementById('periodFrom').value;
+  periodTo=document.getElementById('periodTo').value;
+  if(periodFrom&&periodTo&&periodFrom>periodTo){[periodFrom,periodTo]=[periodTo,periodFrom];}
+  syncPeriodUI();renderPeriodViews();
+}
+document.getElementById('periodFrom').addEventListener('change',onRangeChange);
+document.getElementById('periodTo').addEventListener('change',onRangeChange);
+document.getElementById('periodClear').addEventListener('click',()=>{periodFrom=periodTo='';monthMode=true;syncPeriodUI();renderPeriodViews();});
+syncPeriodUI();
 
 /* ============================================================
    PILLS (toggle yes/no) genérico
@@ -362,9 +410,17 @@ document.body.addEventListener('click',e=>{
   p.classList.add('on');
   const key=grp.dataset.pill;
   if(key==='conexao')document.getElementById('connFields').style.display=p.dataset.v==='1'?'block':'none';
-  if(key==='interesse')document.getElementById('servWrap').style.display=p.dataset.v==='1'?'block':'none';
+  if(key==='interesse'){const show=p.dataset.v==='1'?'block':'none';document.getElementById('servWrap').style.display=show;document.getElementById('advWrap').style.display=show;}
   if(key==='proc')document.getElementById('areaWrap').style.display=p.dataset.v==='1'?'block':'none';
 });
+function setContratacao(v){
+  const s=document.getElementById('iContratacao');
+  s.value=v||'';
+  s.classList.remove('invalid','yes','no');
+  s.classList.toggle('filled',!!s.value);
+  if(s.value)s.classList.add(s.value==='contratado'?'yes':'no');
+}
+document.getElementById('iContratacao').addEventListener('change',e=>setContratacao(e.target.value));
 function pillVal(key){const on=document.querySelector(`.pills[data-pill="${key}"] .pill.on`);return on?on.dataset.v:null;}
 function setPill(key,v){document.querySelectorAll(`.pills[data-pill="${key}"] .pill`).forEach(p=>{p.classList.toggle('on',p.dataset.v===String(v));});}
 
@@ -384,9 +440,12 @@ function openInter(id){
   fillSelect('iSdr',db.config.sdrs);
   fillSelect('iTipo',db.config.tipos.map(t=>({v:t.id,l:t.label})));
   fillSelect('iServico',db.config.servicos,'—');
+  fillSelect('iAdvogado',advogados,'—');
   document.querySelectorAll('#interModal .pill').forEach(p=>p.classList.remove('on'));
   document.getElementById('connFields').style.display='none';
   document.getElementById('servWrap').style.display='none';
+  document.getElementById('advWrap').style.display='none';
+  setContratacao('');
   if(id){
     const i=db.interacoes.find(x=>x.id===id);
     document.getElementById('interTitle').textContent='Editar contato';
@@ -405,6 +464,10 @@ function openInter(id){
       setPill('interesse',i.interesse?1:0); setPill('indicaria',i.indicaria?1:0);
       setPill('ativado',i.resultado||'nenhum');
       document.getElementById('servWrap').style.display=i.interesse?'block':'none';
+      document.getElementById('advWrap').style.display=i.interesse?'block':'none';
+      if(i.advogado&&!advogados.includes(i.advogado))document.getElementById('iAdvogado').insertAdjacentHTML('beforeend',`<option value="${esc(i.advogado)}">${esc(i.advogado)}</option>`);
+      document.getElementById('iAdvogado').value=i.advogado||'';
+      setContratacao(i.contratacao||'');
     }
   }else{
     document.getElementById('interTitle').textContent='Registrar contato';
@@ -420,6 +483,12 @@ async function saveInter(){
   const cli=document.getElementById('iCliente').value;
   if(!cli){toast('Selecione um cliente');return;}
   const conexao=pillVal('conexao')==='1';
+  const contratacao=conexao?document.getElementById('iContratacao').value:'';
+  if(conexao&&!contratacao){
+    document.getElementById('iContratacao').classList.add('invalid');
+    document.getElementById('iContratacao').focus();
+    toast('Selecione Contratado ou Não contratado');return;
+  }
   const id=document.getElementById('iId').value||uid();
   const existing=db.interacoes.find(interacao=>interacao.id===id);
   const rec={
@@ -435,8 +504,10 @@ async function saveInter(){
     satisfeito:conexao?pillVal('satisfeito'):null,
     interesse:conexao&&pillVal('interesse')==='1',
     servico:conexao&&pillVal('interesse')==='1'?document.getElementById('iServico').value:'',
+    advogado:conexao&&pillVal('interesse')==='1'?document.getElementById('iAdvogado').value:'',
     indicaria:conexao&&pillVal('indicaria')==='1',
     resultado:conexao?(pillVal('ativado')||'nenhum'):'nenhum',
+    contratacao,
     obs:document.getElementById('iObs').value.trim()
   };
   // Processar indicados: cada um vira/aponta para um cliente, com origem rastreada
@@ -636,10 +707,19 @@ function renderDash(){
 }
 
 function renderDaily(I){
-  const days=period==='all'?30:Math.min(period,60);
-  const buckets=[];const today=new Date();today.setHours(0,0,0,0);
-  for(let k=days-1;k>=0;k--){const d=new Date(today);d.setDate(d.getDate()-k);buckets.push({d,n:0});}
-  I.forEach(i=>{const dd=daysAgo(i.data);if(dd>=0&&dd<days)buckets[days-1-dd].n++;});
+  const today=new Date();today.setHours(0,0,0,0);
+  let end=today,days=period==='all'?30:Math.min(period,60);
+  if(monthMode){
+    const b=monthBounds(periodMonth);
+    end=parseD(b.to);days=b.days;
+  }else if(hasCustomRange()){
+    end=periodTo?parseD(periodTo):today;
+    const start=periodFrom?parseD(periodFrom):null;
+    days=start?Math.min(90,Math.max(1,Math.round((end-start)/864e5)+1)):30;
+  }
+  const buckets=[];
+  for(let k=days-1;k>=0;k--){const d=new Date(end);d.setDate(d.getDate()-k);buckets.push({d,n:0});}
+  I.forEach(i=>{const d=parseD(i.data);if(!d)return;const dd=Math.round((end-d)/864e5);if(dd>=0&&dd<days)buckets[days-1-dd].n++;});
   const max=Math.max(1,...buckets.map(b=>b.n));
   const step=Math.ceil(days/7);
   document.getElementById('daily').innerHTML=
@@ -675,7 +755,7 @@ function sdrMetrics(sdr,I){
 }
 
 function renderSdr(){
-  const I=db.interacoes.filter(i=>inPeriodSdr(i.data));
+  const I=db.interacoes.filter(i=>inPeriod(i.data));
   const sel=document.getElementById('sdrPick');
   const cur=sel.value;
   sel.innerHTML='<option value="">Todas as SDR (comparativo)</option>'+db.config.sdrs.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
@@ -800,6 +880,16 @@ function renderAcoes(){
    INTERAÇÕES (tabela)
    ============================================================ */
 let interSort={field:'ordemCriacao',direction:'desc'};
+// Filtros em pill da aba Interações: como foi o contato (conexão) e resultado da abordagem.
+const interFilters={conexao:'',resultado:''};
+[['interFilterConexao','conexao'],['interFilterResultado','resultado']].forEach(([id,key])=>{
+  document.getElementById(id).addEventListener('click',e=>{
+    const b=e.target.closest('button[data-v]');if(!b)return;
+    interFilters[key]=b.dataset.v;
+    document.querySelectorAll(`#${id} button`).forEach(x=>x.classList.toggle('active',x===b));
+    renderInter();
+  });
+});
 
 function sortInter(field){
   interSort=interSort.field===field?{field,direction:interSort.direction==='asc'?'desc':'asc'}:{field,direction:'asc'};
@@ -824,15 +914,21 @@ function renderInter(){
   const ft=ftSel.value;
   const fsdr=fs.value;
   let rows=db.interacoes.slice();
+  const fCon=interFilters.conexao,fRes=interFilters.resultado;
   rows=rows.filter(i=>{
+    if(!inPeriod(i.data))return false;
+    if(fCon==='1'&&!i.conexao)return false;
+    if(fCon==='0'&&i.conexao)return false;
+    if(fRes==='ativado'||fRes==='acompanhar'){if(i.resultado!==fRes)return false;}
+    else if(fRes&&i.contratacao!==fRes)return false;
     if(ft&&i.tipo!==ft)return false;
     if(fsdr&&i.sdr!==fsdr)return false;
     const c=cliById(i.clienteId);
     if(q){const hay=`${c?.nome||''} ${i.sdr||''} ${i.obs||''}`.toLowerCase();if(!hay.includes(q))return false;}
     return true;
   });
-  const resultLabel=i=>i.resultado==='ativado'?'ativado':i.resultado==='acompanhar'?'acompanhar':i.conexao?'sem-retorno':'nao-atendeu';
-  const signalCount=i=>[i.feliz,i.interesse,i.indicaria,i.indicacoes>0].filter(Boolean).length;
+  const resultLabel=i=>(i.resultado==='ativado'?'ativado':i.resultado==='acompanhar'?'acompanhar':i.conexao?'sem-retorno':'nao-atendeu')+(i.contratacao?' '+i.contratacao:'');
+  const signalCount=i=>[i.feliz,i.satisfeito==='1',i.interesse,i.indicaria,i.indicacoes>0].filter(Boolean).length;
   const cliNameById=new Map(db.clientes.map(c=>[c.id,c.nome]));
   const interValue=i=>{
     if(interSort.field==='cliente')return cliNameById.get(i.clienteId)||'';
@@ -850,14 +946,21 @@ function renderInter(){
     return comparison*(interSort.direction==='asc'?1:-1);
   });
   const tb=document.getElementById('interBody');
+  if(!rows.length&&db.interacoes.length){tb.innerHTML=`<tr><td colspan="7"><div class="empty"><div class="ic">🔎</div><h3>Nenhuma interação encontrada</h3><p>Nenhum registro no período e filtros selecionados. Ajuste o período no topo da página ou escolha “Tudo”.</p></div></td></tr>`;return;}
   if(!rows.length){tb.innerHTML=`<tr><td colspan="7"><div class="empty"><div class="ic">📋</div><h3>Nenhuma interação registrada</h3><p>Cada ligação, mensagem ou retorno do time vira um registro aqui. É a base de todas as métricas.</p><button class="btn primary" onclick="openInter()">Registrar primeiro contato</button></div></td></tr>`;return;}
   tb.innerHTML=rows.map(i=>{
     const c=cliById(i.clienteId);
-    const res=i.resultado==='ativado'?'<span class="chip good">✓ Ativado</span>':i.resultado==='acompanhar'?'<span class="chip warn">↻ Acompanhar</span>':(i.conexao?'<span class="chip ghost">Sem retorno</span>':'<span class="chip bad">Não atendeu</span>');
+    const resBase=i.resultado==='ativado'?'<span class="chip good">✓ Ativado</span>':i.resultado==='acompanhar'?'<span class="chip warn">↻ Acompanhar</span>':(i.conexao?(i.contratacao?'':'<span class="chip ghost">Sem retorno</span>'):'<span class="chip bad">Não atendeu</span>');
+    const resContr=i.contratacao==='contratado'?'<span class="chip good">Contratado</span>':i.contratacao==='nao_contratado'?'<span class="chip ghost">Não contratado</span>':'';
+    const res=`<div style="display:flex;gap:5px;flex-wrap:wrap">${resBase}${resContr}</div>`;
     const sinais=[];
     if(i.feliz)sinais.push('<span class="chip good">😊 Feliz</span>');
-    if(i.interesse)sinais.push(`<span class="chip warn">Interesse${i.servico?': '+esc(i.servico):''}</span>`);
+    if(i.satisfeito==='1')sinais.push('<span class="chip good">👍 Satisfeito</span>');
+    else if(i.satisfeito==='0')sinais.push('<span class="chip bad">👎 Insatisfeito</span>');
+    if(i.interesse)sinais.push(`<span class="chip warn">Interesse${i.servico?': '+esc(i.servico):''}${i.advogado?' · Adv. '+esc(i.advogado):''}</span>`);
+    else if(i.conexao)sinais.push('<span class="chip ghost">Sem interesse</span>');
     if(i.indicaria)sinais.push('<span class="chip good">Indicaria</span>');
+    else if(i.conexao)sinais.push('<span class="chip ghost">Não indicaria</span>');
     if(i.indicacoes>0)sinais.push(`<span class="chip warn">★ ${i.indicacoes} indic.</span>`);
     return `<tr>
       <td>${fmtD(i.data)}</td>
