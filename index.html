@@ -73,7 +73,6 @@
     <header class="hd">
         <a class="hd-logo-link" href="index.html" aria-label="Voltar ao painel inicial"><img src="assets/logo.png" id="hd-logo" class="hd-logo" alt="Oliveira &amp; Benedet"></a>
         <div class="hd-right">
-            <div class="chip" id="period-chip">2026</div>
             <span id="ts"></span>
             <div class="nav-tabs">
                 <button class="nav-tab on" id="tab-dash" data-view="dash">&#128202; Dashboard</button>
@@ -85,15 +84,30 @@
             <button class="btn sm" id="auth-logout-btn">Sair</button>
             <button class="btn primary" id="open-new-contract-btn">+ Novo Registro</button>
         </div>
+        <div class="pf hd-period" id="period-filter" aria-label="Período">
+            <div class="pf-month active" id="pf-month">
+                <button type="button" id="pf-prev" title="Mês anterior" aria-label="Mês anterior">&#8249;</button>
+                <button type="button" id="pf-label" class="pf-label" title="Filtrar por este mês"></button>
+                <button type="button" id="pf-next" title="Próximo mês" aria-label="Próximo mês">&#8250;</button>
+            </div>
+            <div class="pf-presets" id="pf-presets">
+                <button type="button" data-p="7">7 dias</button>
+                <button type="button" data-p="30">30 dias</button>
+                <button type="button" data-p="90">90 dias</button>
+                <button type="button" data-p="all">Tudo</button>
+            </div>
+            <div class="pf-range" id="pf-range">
+                <input type="date" id="pf-from" aria-label="Data inicial" title="De">
+                <span>até</span>
+                <input type="date" id="pf-to" aria-label="Data final" title="Até">
+                <button type="button" id="pf-clear" title="Limpar datas" aria-label="Limpar datas">&#215;</button>
+            </div>
+        </div>
     </header>
 
     <!-- DASHBOARD -->
     <div id="view-dash" class="view on">
         <div class="month-bar" id="month-bar">
-            <span class="month-bar-label">Visualizar:</span>
-            <button class="month-pill active" id="pill-all" data-month="all">Acumulado Total</button>
-            <div class="month-divider"></div>
-            <div id="month-pills"></div>
             <span class="month-bar-info" id="month-bar-info"></span>
         </div>
         <div class="kpi-row" id="kpi-row"></div>
@@ -143,7 +157,7 @@
         <div class="cfg-grid">
             <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#127963;</span><div><div class="cfg-title">Áreas Jurídicas</div><div class="cfg-sub" id="cnt-areas"></div></div></div><div class="cfg-items" id="lst-areas"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-areas" placeholder="Nova área..." maxlength="50"><button class="btn primary sm" data-cfg-add-key="areas">+</button></div></div>
             <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#9889;</span><div><div class="cfg-title">Tipos de Ação</div><div class="cfg-sub" id="cnt-acoes"></div></div></div><div class="cfg-items" id="lst-acoes"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-acoes" placeholder="Novo tipo de ação..." maxlength="60"><button class="btn primary sm" data-cfg-add-key="acoes">+</button></div></div>
-            <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128100;</span><div><div class="cfg-title">Advogados</div><div class="cfg-sub" id="cnt-advs"></div></div></div><div class="cfg-items" id="lst-advs"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-advs" placeholder="Nome do advogado..." maxlength="40"><button class="btn primary sm" data-cfg-add-key="advs">+</button></div></div>
+            <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128100;</span><div><div class="cfg-title">Advogados</div><div class="cfg-sub" id="cnt-advs"></div></div></div><div class="cfg-items" id="lst-advs"></div><div class="cfg-add-row"><a class="btn sm" href="admin.html" style="text-decoration:none">Gerenciar em Administração</a></div></div>
             <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128203;</span><div><div class="cfg-title">Tipos de Contrato</div><div class="cfg-sub" id="cnt-tipos"></div></div></div><div class="cfg-items" id="lst-tipos"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-tipos" placeholder="Novo tipo..." maxlength="40"><button class="btn primary sm" data-cfg-add-key="tipos">+</button></div></div>
             <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128225;</span><div><div class="cfg-title">Origens do Lead</div><div class="cfg-sub" id="cnt-origens"></div></div></div><div class="cfg-items" id="lst-origens"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-origens" placeholder="Nova origem..." maxlength="40"><button class="btn primary sm" data-cfg-add-key="origens">+</button></div></div>
             <div class="cfg-card"><div class="cfg-hd"><span class="cfg-icon">&#128197;</span><div><div class="cfg-title">Meses de Referência</div><div class="cfg-sub" id="cnt-meses"></div></div></div><div class="cfg-items" id="lst-meses"></div><div class="cfg-add-row"><input class="cfg-inp" id="ni-meses" placeholder="Ex: Maio..." maxlength="20"><button class="btn primary sm" data-cfg-add-key="meses">+</button></div></div>
