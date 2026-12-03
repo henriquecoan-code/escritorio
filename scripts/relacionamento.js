@@ -399,6 +399,27 @@ document.getElementById('periodFrom').addEventListener('change',onRangeChange);
 document.getElementById('periodTo').addEventListener('change',onRangeChange);
 document.getElementById('periodClear').addEventListener('click',()=>{periodFrom=periodTo='';monthMode=true;syncPeriodUI();renderPeriodViews();});
 syncPeriodUI();
+// Período anterior equivalente, para a comparação dos indicadores (null quando não se aplica).
+function prevPeriodTest(){
+  if(monthMode){const pm=shiftMonth(periodMonth,-1);return s=>!!s&&s.slice(0,7)===pm;}
+  if(hasCustomRange()){
+    if(!periodFrom)return null;
+    const from=parseD(periodFrom),to=periodTo?parseD(periodTo):new Date(new Date().setHours(0,0,0,0));
+    const len=Math.round((to-from)/864e5)+1;
+    const pEnd=new Date(from);pEnd.setDate(pEnd.getDate()-1);
+    const pStart=new Date(pEnd);pStart.setDate(pStart.getDate()-(len-1));
+    const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const a=iso(pStart),b=iso(pEnd);
+    return s=>!!s&&s>=a&&s<=b;
+  }
+  if(period==='all')return null;
+  return s=>{const d=daysAgo(s);return d>period&&d<=period*2;};
+}
+function prevPeriodLabel(){
+  if(monthMode)return 'vs '+monthLabel(shiftMonth(periodMonth,-1)).split(' ')[0].toLowerCase();
+  if(hasCustomRange())return 'vs período anterior';
+  return `vs ${period} dias anteriores`;
+}
 
 /* ============================================================
    PILLS (toggle yes/no) genérico
@@ -627,42 +648,73 @@ document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{
 /* ============================================================
    DASHBOARD
    ============================================================ */
-function renderDash(){
-  const I=db.interacoes.filter(i=>inPeriod(i.data));
+function dashMetrics(I){
   const conex=I.filter(i=>i.conexao);
   const ativados=I.filter(i=>i.resultado==='ativado');
-  const ativClientes=new Set(ativados.map(i=>i.clienteId)).size;
-  const indic=I.reduce((s,i)=>s+(i.indicacoes||0),0);
-  const promotores=new Set(I.filter(i=>i.indicaria).map(i=>i.clienteId)).size;
-  const felizes=conex.filter(i=>i.feliz).length;
-  const satis=conex.filter(i=>i.satisfeito==='1').length;
+  const contratadosInter=I.filter(i=>i.contratacao==='contratado');
   const satisBase=conex.filter(i=>i.satisfeito==='1'||i.satisfeito==='0').length;
-  const interesse=conex.filter(i=>i.interesse).length;
+  const m={
+    I,conex,ativados,contratadosInter,
+    contatos:I.length,
+    conexoes:conex.length,
+    ativClientes:new Set(ativados.map(i=>i.clienteId)).size,
+    contratados:new Set(contratadosInter.map(i=>i.clienteId)).size,
+    indic:I.reduce((s,i)=>s+(i.indicacoes||0),0),
+    promotores:new Set(I.filter(i=>i.indicaria).map(i=>i.clienteId)).size,
+    interesse:conex.filter(i=>i.interesse).length,
+    taxaFeliz:conex.length?Math.round(conex.filter(i=>i.feliz).length/conex.length*100):0,
+    taxaSatis:satisBase?Math.round(conex.filter(i=>i.satisfeito==='1').length/satisBase*100):0
+  };
+  m.taxaConex=m.contatos?Math.round(m.conexoes/m.contatos*100):0;
+  m.taxaConv=m.conexoes?Math.round(contratadosInter.length/m.conexoes*100):0;
+  return m;
+}
+// Variação vs período anterior: contagens em %, taxas em pontos percentuais.
+function deltaTag(cur,prev,rate){
+  if(prev==null)return '';
+  if(rate){
+    const d=cur-prev;
+    if(!d)return '<span class="delta flat">= igual</span>';
+    return `<span class="delta ${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d)} p.p.</span>`;
+  }
+  if(!prev)return cur?'<span class="delta up">▲ novo</span>':'<span class="delta flat">= igual</span>';
+  const d=Math.round((cur-prev)/prev*100);
+  if(!d)return '<span class="delta flat">= igual</span>';
+  return `<span class="delta ${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d)}%</span>`;
+}
 
-  const taxaConex=I.length?Math.round(conex.length/I.length*100):0;
-  const taxaFeliz=conex.length?Math.round(felizes/conex.length*100):0;
-  const taxaSatis=satisBase?Math.round(satis/satisBase*100):0;
+function renderDash(){
+  const I=db.interacoes.filter(i=>inPeriod(i.data));
+  const prevTest=prevPeriodTest();
+  const P=prevTest?dashMetrics(db.interacoes.filter(i=>prevTest(i.data))):null;
+  const M=dashMetrics(I);
+  const pv=k=>P?P[k]:null;
+  const vs=P?`<span class="vs">${prevPeriodLabel()}</span>`:'';
+  const foot=(txt,k,rate)=>`${txt}${P?`<div class="cmp">${deltaTag(M[k],pv(k),rate)} ${vs}</div>`:''}`;
 
   document.getElementById('kpis').innerHTML=`
-    ${kpi('Contatos realizados',I.length,'navy',`${conex.length} com conexão`)}
-    ${kpi('Taxa de conexão',taxaConex+'<small>%</small>','',`${conex.length} de ${I.length}`)}
-    ${kpi('Clientes ativados',ativClientes,'good',ativClientes?'retorno positivo':'—')}
-    ${kpi('Indicações geradas',indic,'good',`${promotores} promotores`)}
-    ${kpi('Interesse em serviços',interesse,'',`em ${conex.length} conversas`)}
-    ${kpi('Satisfação na ligação',taxaFeliz+'<small>%</small>','',`serviço: ${taxaSatis}%`)}
+    ${kpi('Contatos realizados',M.contatos,'navy',foot(`${M.conexoes} com conexão`,'contatos'))}
+    ${kpi('Taxa de conexão',M.taxaConex+'<small>%</small>','',foot(`${M.conexoes} de ${M.contatos}`,'taxaConex',true))}
+    ${kpi('Clientes ativados',M.ativClientes,'good',foot(M.ativClientes?'retorno positivo':'—','ativClientes'))}
+    ${kpi('Contratados',M.contratados,'good',foot(`conversão: ${M.taxaConv}% das conexões`,'contratados'))}
+    ${kpi('Indicações geradas',M.indic,'good',foot(`${M.promotores} promotores`,'indic'))}
+    ${kpi('Interesse em serviços',M.interesse,'',foot(`em ${M.conexoes} conversas`,'interesse'))}
+    ${kpi('Satisfação na ligação',M.taxaFeliz+'<small>%</small>','',foot(`serviço: ${M.taxaSatis}%`,'taxaFeliz',true))}
   `;
 
   // Funil
   const f=[
-    {l:'Contatos realizados',v:I.length,cls:'s1'},
-    {l:'Conexões (falamos)',v:conex.length,cls:'s2'},
-    {l:'Demonstraram interesse',v:interesse,cls:'s3'},
-    {l:'Ativações + indicações',v:ativClientes+indic,cls:'s4'}
+    {l:'Contatos realizados',v:M.contatos,cls:'s1'},
+    {l:'Conexões (falamos)',v:M.conexoes,cls:'s2'},
+    {l:'Demonstraram interesse',v:M.interesse,cls:'s3'},
+    {l:'Clientes ativados',v:M.ativClientes,cls:'s4'},
+    {l:'Indicações geradas',v:M.indic,cls:'s6'},
+    {l:'Contratados',v:M.contratados,cls:'s5'}
   ];
   const fmax=Math.max(1,...f.map(x=>x.v));
   document.getElementById('funnel').innerHTML=f.map(s=>{
     const pct=Math.max(6,Math.round(s.v/fmax*100));
-    const rel=I.length?Math.round(s.v/I.length*100):0;
+    const rel=M.contatos?Math.round(s.v/M.contatos*100):0;
     return `<div class="fstep ${s.cls}"><div class="ff" style="width:${pct}%"></div><div class="fc"><span class="fl">${s.l}</span><span class="fr">${s.v}<small>${rel}%</small></span></div></div>`;
   }).join('');
 
@@ -682,28 +734,54 @@ function renderDash(){
   I.forEach(i=>{const s=i.sdr||'—';sdrMap[s]=sdrMap[s]||{t:0,c:0};sdrMap[s].t++;if(i.conexao)sdrMap[s].c++;});
   const sdrArr=Object.entries(sdrMap).sort((a,b)=>b[1].t-a[1].t);
   const smax=Math.max(1,...sdrArr.map(s=>s[1].t));
-  document.getElementById('bySdr').innerHTML=sdrArr.length?sdrArr.map(([n,d])=>
-    `<div class="barrow"><div class="bl">${esc(n)}</div><div class="bartrack"><div class="barfill" style="width:${Math.round(d.t/smax*100)}%"></div><div class="barfill g" style="width:${Math.round(d.c/smax*100)}%;position:absolute;top:0;left:0;opacity:.95"></div></div><div class="bv">${d.t}</div></div>`
-  ).join(''):emptyMini('Sem registros por SDR');
+  document.getElementById('bySdr').innerHTML=sdrArr.length?sdrArr.map(([n,d])=>dualBar(n,d.t,d.c,smax)).join(''):emptyMini('Sem registros por SDR');
 
-  // Daily
+  // Resultado da abordagem
+  const R=[
+    {l:'✓ Ativado',v:I.filter(i=>i.resultado==='ativado').length,c:'var(--green)'},
+    {l:'↻ Acompanhar',v:I.filter(i=>i.resultado==='acompanhar').length,c:'var(--amber)'},
+    {l:'Contratado',v:I.filter(i=>i.contratacao==='contratado').length,c:'var(--green)'},
+    {l:'Não contratado',v:I.filter(i=>i.contratacao==='nao_contratado').length,c:'var(--t2)'},
+    {l:'Sem retorno',v:I.filter(i=>i.conexao&&i.resultado!=='ativado'&&i.resultado!=='acompanhar'&&!i.contratacao).length,c:'var(--t3)'},
+    {l:'Não atendeu',v:I.filter(i=>!i.conexao).length,c:'var(--rose)'}
+  ];
+  const rmax=Math.max(1,...R.map(r=>r.v));
+  document.getElementById('byResult').innerHTML=M.contatos?R.map(r=>
+    `<div class="barrow"><div class="bl">${r.l}</div><div class="bartrack"><div class="barfill" style="width:${Math.round(r.v/rmax*100)}%;background:${r.c}"></div></div><div class="bv" style="color:${r.c}">${r.v}</div></div>`
+  ).join(''):emptyMini('Sem contatos no período');
+
+  // Por advogado
+  const advMap={};
+  I.filter(i=>i.advogado).forEach(i=>{const a=advMap[i.advogado]=advMap[i.advogado]||{t:0,c:0};a.t++;if(i.contratacao==='contratado')a.c++;});
+  const advArr=Object.entries(advMap).sort((a,b)=>b[1].t-a[1].t||b[1].c-a[1].c);
+  const amax=Math.max(1,...advArr.map(a=>a[1].t));
+  document.getElementById('byAdv').innerHTML=advArr.length
+    ?`<div class="lc-legend"><span class="lc-k blue">Interessados</span><span class="lc-k green">Contratados</span></div>`+advArr.map(([n,d])=>dualBar(n,d.t,d.c,amax,`${d.c}/${d.t}`,'gr')).join('')
+    :emptyMini('Escolha o advogado responsável ao registrar um contato com interesse');
+
+  // Atividade
   renderDaily(I);
 
-  // Wins
-  const wins=[...ativados.map(i=>({...i,k:'ativado'})),...I.filter(i=>i.indicacoes>0).map(i=>({...i,k:'indicacao'}))]
+  // Conquistas
+  const wins=[...M.ativados.map(i=>({...i,k:'ativado'})),...M.contratadosInter.map(i=>({...i,k:'contratado'})),...I.filter(i=>i.indicacoes>0).map(i=>({...i,k:'indicacao'}))]
     .sort((a,b)=>b.data.localeCompare(a.data)).slice(0,8);
   document.getElementById('wins').innerHTML=wins.length?wins.map(w=>{
     const c=cliById(w.clienteId);
-    const tag=w.k==='ativado'?'<span class="chip good">✓ Ativado</span>':`<span class="chip warn">★ ${w.indicacoes} indicação(ões)</span>`;
+    const tag=w.k==='ativado'?'<span class="chip good">✓ Ativado</span>':w.k==='contratado'?`<span class="chip good">Contratado${w.advogado?' · '+esc(w.advogado):''}</span>`:`<span class="chip warn">★ ${w.indicacoes} indicação(ões)</span>`;
     return `<div class="spot"><div class="av">${esc((c?.nome||'?')[0])}</div><div class="info"><div class="n">${esc(c?.nome||'Cliente')}</div><div class="m">${fmtDL(w.data)} · ${esc(w.sdr||'')}</div></div>${tag}</div>`;
-  }).join(''):emptyMini('As ativações e indicações aparecem aqui');
+  }).join(''):emptyMini('As ativações, contratações e indicações aparecem aqui');
 
   // Interesse por serviço
   const sv={};
-  conex.filter(i=>i.interesse&&i.servico).forEach(i=>sv[i.servico]=(sv[i.servico]||0)+1);
+  M.conex.filter(i=>i.interesse&&i.servico).forEach(i=>sv[i.servico]=(sv[i.servico]||0)+1);
   const svArr=Object.entries(sv).sort((a,b)=>b[1]-a[1]);
   const svmax=Math.max(1,...svArr.map(s=>s[1]));
   document.getElementById('byService').innerHTML=svArr.length?svArr.map(([n,v])=>bar(n,v,svmax,'g')).join(''):emptyMini('Marque o serviço de interesse ao registrar o contato');
+}
+
+// Barra dupla: total (azul) com a parte "positiva" (verde/dourado) por cima.
+function dualBar(label,total,part,max,value,cls='g'){
+  return `<div class="barrow"><div class="bl">${esc(label)}</div><div class="bartrack"><div class="barfill" style="width:${Math.round(total/max*100)}%"></div><div class="barfill ${cls}" style="width:${Math.round(part/max*100)}%;position:absolute;top:0;left:0;opacity:.95"></div></div><div class="bv">${value??total}</div></div>`;
 }
 
 function renderDaily(I){
@@ -718,12 +796,18 @@ function renderDaily(I){
     days=start?Math.min(90,Math.max(1,Math.round((end-start)/864e5)+1)):30;
   }
   const buckets=[];
-  for(let k=days-1;k>=0;k--){const d=new Date(end);d.setDate(d.getDate()-k);buckets.push({d,n:0});}
-  I.forEach(i=>{const d=parseD(i.data);if(!d)return;const dd=Math.round((end-d)/864e5);if(dd>=0&&dd<days)buckets[days-1-dd].n++;});
+  for(let k=days-1;k>=0;k--){const d=new Date(end);d.setDate(d.getDate()-k);buckets.push({d,n:0,c:0});}
+  I.forEach(i=>{const d=parseD(i.data);if(!d)return;const dd=Math.round((end-d)/864e5);if(dd>=0&&dd<days){const b=buckets[days-1-dd];b.n++;if(i.conexao)b.c++;}});
   const max=Math.max(1,...buckets.map(b=>b.n));
-  const step=Math.ceil(days/7);
+  const step=Math.ceil(days/(days>40?10:15));
+  const total=buckets.reduce((s,b)=>s+b.n,0);
+  const ativos=buckets.filter(b=>b.n).length;
   document.getElementById('daily').innerHTML=
-    `<div class="daily">${buckets.map(b=>`<div class="daycol" title="${b.d.toLocaleDateString('pt-BR')}: ${b.n}"><div class="d" style="height:${Math.round(b.n/max*100)}%"></div></div>`).join('')}</div>`+
+    `<div class="lc-legend"><span class="lc-k gold">Contatos</span><span class="lc-k green">Conexões</span><span class="lc-max">${total} contatos · média ${ativos?(total/ativos).toFixed(1):0}/dia ativo · pico ${max}/dia</span></div>`+
+    `<div class="daily"><div class="daily-grid"><i style="bottom:50%"></i><i style="bottom:100%"></i></div>${buckets.map(b=>{
+      const wk=b.d.getDay()===0||b.d.getDay()===6;
+      return `<div class="daycol${wk?' wk':''}" title="${b.d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})} · ${b.n} contato(s) · ${b.c} conexão(ões)">${b.n?`<div class="d" style="height:${b.n/max*100}%"><span class="dv">${b.n}</span></div><div class="c" style="height:${b.c/max*100}%"></div>`:''}</div>`;
+    }).join('')}</div>`+
     `<div class="dayaxis">${buckets.map((b,k)=>k%step===0?`<span>${b.d.getDate()}/${b.d.getMonth()+1}</span>`:'<span></span>').join('')}</div>`;
 }
 
@@ -739,6 +823,8 @@ function sdrMetrics(sdr,I){
   const conex=mine.filter(i=>i.conexao);
   const interesse=conex.filter(i=>i.interesse).length;
   const ativados=new Set(mine.filter(i=>i.resultado==='ativado').map(i=>i.clienteId)).size;
+  const contratadosInter=mine.filter(i=>i.contratacao==='contratado').length;
+  const contratados=new Set(mine.filter(i=>i.contratacao==='contratado').map(i=>i.clienteId)).size;
   const indic=mine.reduce((s,i)=>s+(i.indicacoes||0),0);
   const promot=new Set(mine.filter(i=>i.indicaria).map(i=>i.clienteId)).size;
   const feliz=conex.filter(i=>i.feliz).length;
@@ -747,7 +833,8 @@ function sdrMetrics(sdr,I){
   return {
     sdr, contatos:mine.length, conex:conex.length,
     taxaConex:mine.length?Math.round(conex.length/mine.length*100):0,
-    interesse, ativados, indic, promot,
+    interesse, ativados, contratados, indic, promot,
+    taxaConv:conex.length?Math.round(contratadosInter/conex.length*100):0,
     taxaFeliz:conex.length?Math.round(feliz/conex.length*100):0,
     taxaSatis:satisBase?Math.round(satis/satisBase*100):0,
     mine
@@ -772,11 +859,12 @@ function renderSdr(){
 function renderSdrComparativo(I){
   const data=db.config.sdrs.map(s=>sdrMetrics(s,I)).sort((a,b)=>b.contatos-a.contatos);
   const leader=k=>data.reduce((a,b)=>b[k]>(a?a[k]:-1)?b:a,null);
-  const lc=leader('contatos'),la=leader('ativados'),li=leader('indic');
+  const lc=leader('contatos'),la=leader('ativados'),li=leader('indic'),lk=leader('contratados');
   const head=`<div class="kpis" style="margin-bottom:18px">
     ${kpi('Contatos no período',I.length,'navy',`${db.config.sdrs.length} SDR no time`)}
     ${kpi('Mais contatos',lc&&lc.contatos?esc(lc.sdr):'—','',lc&&lc.contatos?`${lc.contatos} contatos`:'—')}
     ${kpi('Mais ativações',la&&la.ativados?esc(la.sdr):'—','good',la&&la.ativados?`${la.ativados} clientes`:'—')}
+    ${kpi('Mais contratações',lk&&lk.contratados?esc(lk.sdr):'—','good',lk&&lk.contratados?`${lk.contratados} clientes`:'—')}
     ${kpi('Mais indicações',li&&li.indic?esc(li.sdr):'—','',li&&li.indic?`${li.indic} indicações`:'—')}
   </div>`;
   const rows=data.map((m,idx)=>{
@@ -787,13 +875,14 @@ function renderSdrComparativo(I){
       <td><span style="color:var(--g)">${m.conex}</span> <span style="color:var(--t3)">· ${m.taxaConex}%</span></td>
       <td>${m.interesse}</td>
       <td>${m.ativados?`<span class="chip good">${m.ativados}</span>`:'<span style="color:var(--t3)">0</span>'}</td>
+      <td>${m.contratados?`<span class="chip good">${m.contratados}</span> <span style="color:var(--t3)">· ${m.taxaConv}%</span>`:'<span style="color:var(--t3)">0</span>'}</td>
       <td>${m.indic?`<span class="chip warn">★ ${m.indic}</span>`:'<span style="color:var(--t3)">0</span>'}</td>
       <td>${m.promot||'<span style="color:var(--t3)">0</span>'}</td>
       <td>${m.contatos?m.taxaFeliz+'%':'—'}</td>
     </tr>`;
   }).join('');
   return head+`<div class="tablewrap"><div class="tscroll"><table>
-    <thead><tr><th>SDR</th><th>Contatos</th><th>Conexões</th><th>Interesse</th><th>Ativados</th><th>Indicações</th><th>Promotores</th><th>Satisf.</th></tr></thead>
+    <thead><tr><th>SDR</th><th>Contatos</th><th>Conexões</th><th>Interesse</th><th>Ativados</th><th>Contratados</th><th>Indicações</th><th>Promotores</th><th>Satisf.</th></tr></thead>
     <tbody>${rows}</tbody></table></div></div>
     <p class="imp-hint" style="margin-top:12px">Clique em uma SDR para abrir o detalhe completo dos números dela.</p>`;
 }
@@ -804,6 +893,7 @@ function renderSdrDetalhe(sdr,I){
     ${kpi('Contatos realizados',m.contatos,'navy',`${m.conex} com conexão`)}
     ${kpi('Taxa de conexão',m.taxaConex+'<small>%</small>','',`${m.conex} de ${m.contatos}`)}
     ${kpi('Clientes ativados',m.ativados,'good',m.ativados?'retorno positivo':'—')}
+    ${kpi('Contratados',m.contratados,'good',`conversão: ${m.taxaConv}% das conexões`)}
     ${kpi('Indicações geradas',m.indic,'good',`${m.promot} promotores`)}
     ${kpi('Interesse gerado',m.interesse,'',`em ${m.conex} conversas`)}
     ${kpi('Satisfação na ligação',m.taxaFeliz+'<small>%</small>','',`serviço: ${m.taxaSatis}%`)}
