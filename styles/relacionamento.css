@@ -132,6 +132,12 @@ a{color:inherit}
 .panel::before{content:"";position:absolute;top:0;left:14px;right:14px;height:1px;background:linear-gradient(90deg,transparent,rgba(201,168,76,.2),transparent)}
 .panel-head{padding:15px 18px 0;display:flex;align-items:center;gap:10px}
 .panel-head h3{font-size:15px;color:var(--g);font-family:var(--serif);font-weight:400}
+.wf-pills{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.wf-pill{border:1px solid var(--b);background:var(--d3);color:var(--t3);font-size:11px;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px;font-family:inherit}
+.wf-pill:hover{border-color:rgba(201,168,76,.45);color:var(--t2)}
+.wf-pill.on{border-color:rgba(201,168,76,.6);background:rgba(201,168,76,.14);color:var(--g)}
+.wf-pill .wf-n{font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.06);color:inherit}
+.wf-pill.on .wf-n{background:rgba(201,168,76,.22)}
 .panel-head .hint{font-size:9px;color:var(--t3);margin-left:auto;letter-spacing:1px;text-transform:uppercase}
 .panel-body{padding:14px 18px 18px}
 

@@ -152,7 +152,7 @@ Mesmo padrão do Comercial: pill `‹ Mês Ano ›` (abre no mês atual), **7 / 
   1. Funil de relacionamento (Contatos → Conexões → Interesse → Clientes ativados → Indicações geradas → Contratados) · Resultado da abordagem
   2. Interesse por serviço · Atividade no período (barras por dia: contatos em dourado, conexões em verde)
   3. Desempenho por SDR · Por advogado (interessados × contratados)
-  4. Conquistas (ativações, contratações e indicações) · Contatos por tipo
+  4. Conquistas (ativações, contratações e indicações, com filtro em pills **Todas / Ativações / Contratados** e a contagem de cada um) · Contatos por tipo
 - **Por SDR**: comparativo (com coluna **Contratados** e indicador "Mais contratações") e detalhe por SDR.
 - **Trabalho do dia**: aniversariantes, fila de reativação e clientes "quentes".
 - **Interações**: tabela de contatos com busca, filtros de Tipo e SDR e pills **Todos / Falamos / Não atendeu** e **Todos / Ativado / Acompanhar / Contratado / Não contratado**, na mesma linha. A coluna **Resultado** mostra o resultado e a contratação; **Sinais** mostra Feliz, Satisfeito/Insatisfeito, Interesse (serviço · advogado) ou Sem interesse, Indicaria ou Não indicaria e indicações.
@@ -550,7 +550,7 @@ Branch `relacionamento021226`.
 - **Funil**: "Ativações + indicações" separado em *Clientes ativados* e *Indicações geradas*; nova etapa final *Contratados*.
 - Novos painéis **Resultado da abordagem** e **Por advogado** (interessados × contratados).
 - **Atividade no período**: barras por dia (contatos em dourado, conexões em verde), com resumo de total, média e pico.
-- **Conquistas** inclui contratações (com o advogado).
+- **Conquistas** inclui contratações (com o advogado) e ganhou filtro em pills arredondados no topo do card: **Todas / Ativações / Contratados**, cada um com a contagem do período.
 
 #### Por SDR
 
@@ -613,11 +613,7 @@ Branch `relacionamento021226`.
 Antes das melhorias de hoje, o projeto foi migrado do fluxo local baseado em arquivos para uma arquitetura em Firebase.
 
 #### Estrutura anterior
-- Dashboard local com suporte de servidor Python e base em JSON
-- Arquivos do fluxo antigo:
-  - `OB_Server.py`
-  - `ob_data.json`
-  - `run_server.bat`
+- Dashboard local com suporte de servidor Python
 
 #### O que foi feito na migração
 - Configuração do projeto no **Firebase**
@@ -644,12 +640,12 @@ Após a migração para Firebase, o projeto passou por três fases de refatoraç
 ### Fase 1 — Segurança de Dados e XSS
 
 #### Problemas identificados
-- `SEED_DATA` continha nomes reais de clientes embutidos no HTML fonte público
+- Dados iniciais (`SEED_DATA`) embutidos no HTML em vez de vir do Firestore
 - Renderização de dados diretamente com `innerHTML` sem sanitização (vulnerabilidade XSS)
 - Ausência de Content Security Policy (CSP)
 
 #### O que foi feito
-- **`SEED_DATA` esvaziado** → `const SEED_DATA = [];`
+- **`SEED_DATA` esvaziado** → `const SEED_DATA = [];` (os dados vêm só do Firestore)
 - **Funções de escape criadas** em `dashboard.js`:
   - `escHtml(v)` — escapa `& < > ' "` para entidades HTML
   - `escAttr(v)` — escapa atributos HTML (inclui backtick)
@@ -872,7 +868,7 @@ Remover do repositório todos os arquivos que não são utilizados pelo site pub
 
 | Arquivo/Pasta | Motivo |
 |---|---|
-| `05. DASHBOARD/` *(pasta inteira)* | Versões antigas do dashboard, dados CSV/JSON locais, servidor Python (`OB_Server.py`) — arquivos de trabalho/histórico sem uso no site |
+| Pasta de trabalho antiga | Versões antigas do dashboard e ferramentas locais — sem uso no site |
 | `tests/regression.test.mjs` | Arquivo de testes unitários — não faz parte da build publicada |
 | `tests/` *(pasta vazia)* | Removida após exclusão do arquivo de testes |
 
@@ -890,7 +886,7 @@ Remover do repositório todos os arquivos que não são utilizados pelo site pub
 
 #### Objetivo
 Alinhar `OB_Dashboard_Rede.html` + `dashboard.js` + `dashboard.css` à versão de referência
-`05. DASHBOARD/OB_Dashboard_2026-04-30 versão final.html`, preservando toda a infraestrutura
+do dashboard (abril/2026), preservando toda a infraestrutura
 Firebase/Auth/CSP/sync já existente.
 
 #### Mudanças em `scripts/dashboard.js`
@@ -973,51 +969,14 @@ Firebase/Auth/CSP/sync já existente.
 
 #### 6.1 Consolidação e importação de dados para o Firestore
 
-##### Problema
-O Firestore continha apenas 68 registros (fonte: `ob_data.json`), enquanto 6 arquivos HTML diferentes cada um embutia datasets maiores (até 182 registros), gerados por usuários distintos ao longo do tempo.
-
 ##### O que foi feito
-
-**Exportação individual por HTML (PowerShell)**
-- Extraído o array `SEED_DATA` de cada um dos 6 arquivos HTML
-- Gerado um CSV por arquivo na pasta `05. DASHBOARD/exports_csv_por_html/`:
-
-| Arquivo CSV | Registros |
-|---|---|
-| `OB_Dashboard_2026-04-27.csv` | 73 |
-| `OB_Dashboard_2026-04-28_1_somente_dados_mês_março_e_abril.csv` | 104 |
-| `OB_Dashboard_2026-04-30.csv` | 182 |
-| `OB_Dashboard_2026-04-30_versão_final.csv` | 145 |
-| `OB_Dashboard_ATUALIZADO_4.csv` | 181 |
-| `OB_Dashboard_Rede.csv` | 68 |
-
-**Agrupamento**
-- Todos os CSVs concatenados em `00_AGRUPADO_TODOS_CSVS.csv` (734 linhas, coluna `origem_csv` identificando a fonte)
-- Delimitador `;` para compatibilidade com Excel BR
-
-**Merge / deduplicação (`merge_dedup.ps1`)**
-- Agrupamento por `uid + data + cliente`
-- Campos com conflito entre fontes: unidos com ` | `
-- Coluna `origem_csv`: fontes listadas separadas por ` | `
-- Coluna `n_fontes`: quantidade de arquivos que contribuíram para o registro
-- Resultado: **498 registros únicos** em `00_MESCLADO_DEDUP_v2.csv`
+- Os registros das versões anteriores do dashboard foram consolidados, deduplicados e importados para a coleção `contratos` com o utilitário `scripts/import-firestore.html` (opção "Pular registros que já existem").
+- Os arquivos intermediários usados nessa consolidação não ficam no repositório.
 
 > **Lição aprendida (PowerShell encoding):**  
 > `Get-Content` e `Import-Csv -Encoding UTF8` corrompem acentos.  
 > Solução: `[System.IO.File]::ReadAllBytes()` + `[System.Text.Encoding]::UTF8.GetString()`.  
 > Para gravação com BOM (compatibilidade Excel): `New-Object System.Text.UTF8Encoding $true`.
-
-**Conversão CSV → JSON (`csv_para_json.ps1`)**
-- Campos excluídos do JSON: `origem_csv`, `n_fontes` (metadados do merge)
-- Campo `etapa` convertido para inteiro
-- Campo `docsPendentes` inicializado como array vazio `[]`
-- Gerado `importar_firestore.json` (331 KB, 498 registros)
-
-**Importação via `scripts/import-firestore.html`**
-- Login com Firebase Auth
-- Upload do `importar_firestore.json`
-- Opção "Pular registros que já existem" ativada por padrão
-- 498 registros importados para a coleção `contratos` no Firestore
 
 ---
 
@@ -1047,7 +1006,7 @@ Adicionados ícones nas abas para melhor identidade visual:
 #### 6.4 Paginação na aba Registros
 
 ##### Problema
-Com 498 registros no Firestore, a aba Registros renderizava todos os cards de uma só vez, tornando a página lenta e pesada.
+Com centenas de registros no Firestore, a aba Registros renderizava todos os cards de uma só vez, tornando a página lenta e pesada.
 
 ##### O que foi feito
 
@@ -1069,7 +1028,7 @@ Com 498 registros no Firestore, a aba Registros renderizava todos os cards de um
 - Função `goRegPg(p)` para navegar entre páginas via event delegation em `#reg-pag-btns`
 
 ##### Resultado
-- Apenas 12 cards renderizados por vez (em vez de 498)
+- Apenas 12 cards renderizados por vez (em vez de todos)
 - Filtros continuam funcionando normalmente, reiniciando na página 1
 - Ações dos cards (salvar, excluir, etapa, docs) preservadas sem alteração
 

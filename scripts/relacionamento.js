@@ -344,6 +344,13 @@ document.getElementById('tabs').addEventListener('click',e=>{
   if(b.dataset.view==='cfg')renderCfg();
 });
 
+/* filtro do card Conquistas (Visão geral): '' = todas | 'ativado' | 'contratado' */
+let winsFiltro='';
+document.getElementById('winsFilter').addEventListener('click',e=>{
+  const b=e.target.closest('.wf-pill');if(!b||b.dataset.f===winsFiltro)return;
+  winsFiltro=b.dataset.f;renderDash();
+});
+
 /* período global (header) — vale para Visão geral, Por SDR e Interações */
 const PERIOD_VIEWS=['dash','sdr','inter'];
 let period=30;           // preset: 7 | 30 | 90 | 'all'
@@ -763,13 +770,21 @@ function renderDash(){
   renderDaily(I);
 
   // Conquistas
-  const wins=[...M.ativados.map(i=>({...i,k:'ativado'})),...M.contratadosInter.map(i=>({...i,k:'contratado'})),...I.filter(i=>i.indicacoes>0).map(i=>({...i,k:'indicacao'}))]
+  const allWins=[...M.ativados.map(i=>({...i,k:'ativado'})),...M.contratadosInter.map(i=>({...i,k:'contratado'})),...I.filter(i=>i.indicacoes>0).map(i=>({...i,k:'indicacao'}))];
+  const winsCount={'':allWins.length,ativado:M.ativados.length,contratado:M.contratadosInter.length};
+  document.querySelectorAll('#winsFilter .wf-pill').forEach(b=>{
+    b.classList.toggle('on',b.dataset.f===winsFiltro);
+    b.setAttribute('aria-pressed',b.dataset.f===winsFiltro);
+    const label=b.dataset.f==='ativado'?'Ativações':b.dataset.f==='contratado'?'Contratados':'Todas';
+    b.innerHTML=`${label} <span class="wf-n">${winsCount[b.dataset.f]}</span>`;
+  });
+  const wins=allWins.filter(w=>!winsFiltro||w.k===winsFiltro)
     .sort((a,b)=>b.data.localeCompare(a.data)).slice(0,8);
   document.getElementById('wins').innerHTML=wins.length?wins.map(w=>{
     const c=cliById(w.clienteId);
     const tag=w.k==='ativado'?'<span class="chip good">✓ Ativado</span>':w.k==='contratado'?`<span class="chip good">Contratado${w.advogado?' · '+esc(w.advogado):''}</span>`:`<span class="chip warn">★ ${w.indicacoes} indicação(ões)</span>`;
     return `<div class="spot"><div class="av">${esc((c?.nome||'?')[0])}</div><div class="info"><div class="n">${esc(c?.nome||'Cliente')}</div><div class="m">${fmtDL(w.data)} · ${esc(w.sdr||'')}</div></div>${tag}</div>`;
-  }).join(''):emptyMini('As ativações, contratações e indicações aparecem aqui');
+  }).join(''):emptyMini(winsFiltro==='ativado'?'Nenhuma ativação no período':winsFiltro==='contratado'?'Nenhuma contratação no período':'As ativações, contratações e indicações aparecem aqui');
 
   // Interesse por serviço
   const sv={};

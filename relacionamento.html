@@ -107,7 +107,13 @@
 
     <div class="grid2 even">
       <div class="panel">
-        <div class="panel-head"><h3>Conquistas</h3><span class="hint">ativações, contratações &amp; indicações</span></div>
+        <div class="panel-head"><h3>Conquistas</h3>
+          <div class="wf-pills" id="winsFilter" role="group" aria-label="Filtrar conquistas">
+            <button type="button" class="wf-pill on" data-f="">Todas</button>
+            <button type="button" class="wf-pill" data-f="ativado">Ativações</button>
+            <button type="button" class="wf-pill" data-f="contratado">Contratados</button>
+          </div>
+        </div>
         <div class="panel-body" id="wins"></div>
       </div>
       <div class="panel">
