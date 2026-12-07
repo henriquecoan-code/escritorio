@@ -119,7 +119,6 @@ html.light .home-link{background:rgba(255,255,255,.72);}
 .hd-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
 .chip{padding:4px 12px;border:1px solid var(--b);font-size:10px;letter-spacing:2px;
   text-transform:uppercase;color:var(--g);background:var(--b2);border-radius:20px;}
-#period-chip{white-space:pre-line;line-height:1.25;text-align:center;}
 #ts{font-size:11px;color:var(--t3);}
 .btn{padding:7px 13px;border:1px solid var(--b);font-size:10px;letter-spacing:1.5px;
   text-transform:uppercase;color:var(--t3);background:transparent;cursor:pointer;
@@ -539,3 +538,26 @@ canvas{max-width:100%;height:auto !important;display:block;}
 
 
 
+
+/* ═══ FILTRO DE PERÍODO (header) ═══ */
+.pf{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hd{flex-wrap:wrap}
+.hd-period{flex-basis:100%;justify-content:flex-end;margin-top:12px}
+.hd-period.off{display:none}
+.pf-month{display:flex;align-items:center;gap:2px;background:var(--d2);border:1px solid var(--b);border-radius:20px;padding:2px}
+.pf-month button,.pf-presets button,.pf-range button{background:transparent;border:1px solid transparent;color:var(--t3);cursor:pointer;font-family:inherit}
+.pf-month button{border-radius:20px;font-size:15px;line-height:1;padding:4px 9px}
+.pf-month button:hover,.pf-presets button:hover,.pf-range button:hover{color:var(--t)}
+.pf-month .pf-label{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;min-width:112px;padding:6px 11px}
+.pf-month.active .pf-label{background:var(--g);border-color:var(--g);color:var(--d0);font-weight:700}
+.pf-presets{display:flex;gap:2px;background:var(--d2);border:1px solid var(--b);padding:2px;border-radius:6px}
+.pf-presets button{font-size:9px;font-weight:600;letter-spacing:1px;text-transform:uppercase;padding:5px 9px;border-radius:4px}
+.pf-presets button.active{background:var(--g);border-color:var(--g);color:var(--d0);font-weight:700}
+.pf-range{display:flex;align-items:center;gap:5px;background:var(--d2);border:1px solid var(--b);padding:2px 5px;border-radius:6px;font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:1px}
+.pf-range.active{border-color:var(--g)}
+.pf-range input[type=date]{background:var(--d3);border:1px solid var(--b);color:var(--t);font-size:11px;padding:3px 6px;border-radius:4px;outline:none;font-family:inherit}
+html:not(.light) .pf-range input[type=date]{color-scheme:dark}
+.pf-range input[type=date]:focus{border-color:var(--g)}
+.pf-range button{font-size:14px;line-height:1;padding:2px 4px}
+.month-bar .month-bar-info{margin-left:0}
+@media(max-width:640px){.hd-period{flex-basis:auto;width:100%;justify-content:flex-start;}}

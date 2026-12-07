@@ -69,6 +69,12 @@ service cloud.firestore {
       allow read, write: if canAccess('relacionamento');
     }
 
+    // Lista de advogados (meta/lists.ADVS) é gerenciada na Administração;
+    // o Relacionamento só precisa ler para o campo "Advogado responsável".
+    match /meta/lists {
+      allow read: if canAccess('relacionamento');
+    }
+
     match /cobranca_propria_vista/{docId} {
       allow read, write: if canAccess('financeiro');
     }

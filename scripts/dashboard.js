@@ -32,15 +32,6 @@ let regPg=1;
 const REG_PG=12;
 let mCurE=1;
 let tempoAuditMode=false;
-function buildPeriodChipLabel(allMeses, isFiltered){
-  if(isFiltered) return activeMonth || '2026';
-  if(!allMeses.length) return '2026';
-  if(allMeses.length <= 2) return allMeses.join(' · ');
-  const midpoint = Math.ceil(allMeses.length / 2);
-  const firstLine = allMeses.slice(0, midpoint).join(' · ');
-  const secondLine = allMeses.slice(midpoint).join(' · ');
-  return `${firstLine}\n${secondLine}`;
-}
 
 const WIDGET_DEFS=[
   {id:'evolucao',icon:'📈',name:'Evolução & Volume'},
@@ -832,11 +823,7 @@ function bindStaticEvents(){
     if(!pageBtn || pageBtn.disabled) return;
     goRegPg(Number(pageBtn.dataset.regPage));
   });
-  document.getElementById('month-bar')?.addEventListener('click',(event)=>{
-    const btn=event.target.closest('.month-pill[data-month]');
-    if(!btn) return;
-    setMonth(btn.dataset.month);
-  });
+  initPeriodFilter();
   document.getElementById('view-dash')?.addEventListener('click',(event)=>{
     const auditToggle=event.target.closest('#tempo-audit-toggle-btn');
     if(auditToggle){
@@ -942,22 +929,86 @@ function sw(v){
     document.getElementById(`view-${k}`)?.classList.toggle('on',k===v);
     document.getElementById(`tab-${k}`)?.classList.toggle('on',k===v);
   });
+  // O filtro de período só vale para o Dashboard.
+  document.getElementById('period-filter')?.classList.toggle('off',v!=='dash');
   if(v==='dash') renderDash();
   if(v==='reg') {fillRegFilters();renderReg();}
   if(v==='cfg')  {renderWOUI();renderAllCfg();}
 }
 
-/* .. MONTH FILTER .. */
-function setMonth(m){
-  activeMonth=m;
-  document.querySelectorAll('.month-pill').forEach(p=>p.classList.remove('active'));
-  document.getElementById(m==='all'?'pill-all':`pill-${m.replace(/\s/g,'_')}`)?.classList.add('active');
-  renderDash();
+/* .. FILTRO DE PERÍODO (header) ..
+   Modo mês (padrão): mês corrente, com ‹ › para voltar/avançar. Usa o "mês de referência"
+   do contrato (r.mes) e, quando o contrato tem data, confere também o ano.
+   7/30/90 dias e De/Até usam a data do contrato (data → assinatura → chegada).
+   activeMonth continua sendo o rótulo usado pelo restante do dashboard. */
+const NOMES_MES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const pf={mode:'month',ym:(()=>{const d=new Date();return {y:d.getFullYear(),m:d.getMonth()};})(),preset:'all',from:'',to:''};
+function recordDate(r){return parseDMY(r.data)||parseDMY(r.dtAssinatura)||parseDMY(r.dtChegada);}
+function dayStart(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
+function pfLabel(){
+  if(pf.mode==='month')return NOMES_MES[pf.ym.m];
+  if(pf.mode==='preset')return pf.preset==='all'?'all':`${pf.preset} dias`;
+  const f=pf.from?fmtDate(pf.from):'…',t=pf.to?fmtDate(pf.to):'…';
+  return `${f} a ${t}`;
 }
-function buildMonthPills(){
-  const meses=[...new Set(DB.map(r=>r.mes))].sort((a,b)=>MESES_REF.indexOf(a)-MESES_REF.indexOf(b));
-  document.getElementById('month-pills').innerHTML=meses.map(m=>
-    `<button class="month-pill ${activeMonth===m?'active':''}" id="pill-${m.replace(/\s/g,'_')}" data-month="${escAttr(m)}">${escHtml(m)}</button>`).join('');
+function pfMatch(r){
+  if(pf.mode==='month'){
+    if(r.mes!==NOMES_MES[pf.ym.m])return false;
+    const d=recordDate(r);
+    return !d||d.getFullYear()===pf.ym.y;
+  }
+  if(pf.mode==='preset'){
+    if(pf.preset==='all')return true;
+    const d=recordDate(r);if(!d)return false;
+    const diff=Math.floor((dayStart(new Date())-dayStart(d))/864e5);
+    return diff>=0&&diff<=pf.preset;
+  }
+  const d=recordDate(r);if(!d)return false;
+  const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return (!pf.from||iso>=pf.from)&&(!pf.to||iso<=pf.to);
+}
+function syncPeriodFilterUI(){
+  document.getElementById('pf-month')?.classList.toggle('active',pf.mode==='month');
+  const lbl=document.getElementById('pf-label');
+  if(lbl)lbl.textContent=`${NOMES_MES[pf.ym.m]} ${pf.ym.y}`;
+  document.querySelectorAll('#pf-presets button').forEach(b=>{
+    const p=b.dataset.p==='all'?'all':Number(b.dataset.p);
+    b.classList.toggle('active',pf.mode==='preset'&&pf.preset===p);
+  });
+  document.getElementById('pf-range')?.classList.toggle('active',pf.mode==='range');
+  const f=document.getElementById('pf-from'),t=document.getElementById('pf-to');
+  if(f)f.value=pf.mode==='range'?pf.from:'';
+  if(t)t.value=pf.mode==='range'?pf.to:'';
+}
+function applyPeriodFilter(){activeMonth=pfLabel();syncPeriodFilterUI();renderDash();}
+function shiftPfMonth(delta){const d=new Date(pf.ym.y,pf.ym.m+delta,1);pf.ym={y:d.getFullYear(),m:d.getMonth()};pf.mode='month';applyPeriodFilter();}
+// Clique nos cards/gráfico de meses: seleciona aquele mês (no ano em exibição).
+function setMonth(m){
+  if(m==='all'){pf.mode='preset';pf.preset='all';applyPeriodFilter();return;}
+  const idx=NOMES_MES.indexOf(m);
+  if(idx<0)return;
+  pf.ym={y:pf.ym.y,m:idx};pf.mode='month';applyPeriodFilter();
+}
+function initPeriodFilter(){
+  document.getElementById('pf-prev')?.addEventListener('click',()=>shiftPfMonth(-1));
+  document.getElementById('pf-next')?.addEventListener('click',()=>shiftPfMonth(1));
+  document.getElementById('pf-label')?.addEventListener('click',()=>shiftPfMonth(0));
+  document.getElementById('pf-presets')?.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-p]');if(!b)return;
+    pf.mode='preset';pf.preset=b.dataset.p==='all'?'all':Number(b.dataset.p);applyPeriodFilter();
+  });
+  const onRange=()=>{
+    let f=document.getElementById('pf-from').value,t=document.getElementById('pf-to').value;
+    if(f&&t&&f>t)[f,t]=[t,f];
+    pf.from=f;pf.to=t;
+    if(f||t){pf.mode='range';}else{pf.mode='month';}
+    applyPeriodFilter();
+  };
+  document.getElementById('pf-from')?.addEventListener('change',onRange);
+  document.getElementById('pf-to')?.addEventListener('change',onRange);
+  document.getElementById('pf-clear')?.addEventListener('click',()=>{pf.from=pf.to='';pf.mode='month';applyPeriodFilter();});
+  activeMonth=pfLabel();
+  syncPeriodFilterUI();
 }
 
 /* .. HELPERS .. */
@@ -972,7 +1023,7 @@ function escAttr(v){
 function escJsSQ(v){
   return String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
 }
-function getView(){return activeMonth==='all'?DB:DB.filter(r=>r.mes===activeMonth);}
+function getView(){return activeMonth==='all'?DB:DB.filter(pfMatch);}
 const cnt=(d,f,v)=>d.filter(r=>r[f]===v).length;
 const cntM=(d,m,f,v)=>d.filter(r=>r.mes===m&&r[f]===v).length;
 const fmtDate=iso=>iso?iso.split('-').reverse().join('/'):'';
@@ -1066,7 +1117,8 @@ async function serverDelete(uid){
 }
 async function serverSaveLists(){
   if(!ensureAuthenticated()) return;
-  try{ await fbDb.collection('meta').doc('lists').set({AREAS,ACOES,TIPOS,ORIGENS,ADVS,MESES_REF}); }
+  // ADVS fica de fora: a lista de advogados é gerenciada no módulo Administração.
+  try{ await fbDb.collection('meta').doc('lists').set({AREAS,ACOES,TIPOS,ORIGENS,MESES_REF},{merge:true}); }
   catch(e){}
 }
 async function serverSavePhotos(){
@@ -1151,11 +1203,10 @@ function renderDash(){
   Object.values(charts).forEach(c=>{try{c.destroy();}catch(e){}});charts={};
   renderDashLayout();
   const allMeses=[...new Set(DB.map(r=>r.mes))].sort((a,b)=>MESES_REF.indexOf(a)-MESES_REF.indexOf(b));
-  buildMonthPills();
   const view=getView(),total=view.length,isF=activeMonth!=='all';
   const totMes=allMeses.map(m=>DB.filter(r=>r.mes===m).length);
-  document.getElementById('period-chip').textContent=buildPeriodChipLabel(allMeses,isF);
-  document.getElementById('month-bar-info').textContent=isF?`${total} contrato${total!==1?'s':''} em ${activeMonth}`:`${total} contratos no total`;
+  const periodoTxt=pf.mode==='month'?`${NOMES_MES[pf.ym.m]} ${pf.ym.y}`:pf.mode==='preset'?`últimos ${pf.preset} dias`:activeMonth;
+  document.getElementById('month-bar-info').textContent=isF?`${total} contrato${total!==1?'s':''} em ${periodoTxt}`:`${total} contratos no total`;
   
   // Calcula variação corretamente
   let delta=null;
@@ -1467,7 +1518,7 @@ function openM(editUid){
       const mesMoment = mesArr[new Date().getMonth()]||'';
       ['m-cli','m-obs','m-adv','m-area','m-acao','m-tipo','m-orig','m-dtCont','m-dtEnv','m-dtAssin','m-dtDocs','m-dtDocsR','m-dtEnt'].forEach(id => setVal(id, ''));
       setVal('m-dtCheg', typeof localIsoToday === 'function' ? localIsoToday() : new Date().toISOString().split('T')[0]);
-      setVal('m-mes', (typeof activeMonth !== 'undefined' && activeMonth !== 'all') ? activeMonth : mesMoment);
+      setVal('m-mes', (typeof activeMonth !== 'undefined' && mesArr.includes(activeMonth)) ? activeMonth : mesMoment);
       setVal('m-status', 'Em andamento');
       setME(1);
       try { mCalcDur(); } catch(e) {}
@@ -1560,7 +1611,8 @@ function closeDel(){document.getElementById('del-ov').classList.remove('open');p
 const CFG={
   areas:{list:()=>AREAS,set:v=>{AREAS=v;},input:'ni-areas',items:'lst-areas',cnt:'cnt-areas',field:'area',noun:'área'},
   acoes:{list:()=>ACOES,set:v=>{ACOES=v;},input:'ni-acoes',items:'lst-acoes',cnt:'cnt-acoes',field:'acao',noun:'ação'},
-  advs:{list:()=>ADVS,set:v=>{ADVS=v;},input:'ni-advs',items:'lst-advs',cnt:'cnt-advs',field:'adv',noun:'advogado'},
+  // Advogados são gerenciados no módulo Administração (meta/lists.ADVS); aqui só exibe.
+  advs:{list:()=>ADVS,set:v=>{ADVS=v;},input:'ni-advs',items:'lst-advs',cnt:'cnt-advs',field:'adv',noun:'advogado',readonly:true},
   tipos:{list:()=>TIPOS,set:v=>{TIPOS=v;},input:'ni-tipos',items:'lst-tipos',cnt:'cnt-tipos',field:'tipo',noun:'tipo'},
   origens:{list:()=>ORIGENS,set:v=>{ORIGENS=v;},input:'ni-origens',items:'lst-origens',cnt:'cnt-origens',field:'origem',noun:'origem'},
   meses:{list:()=>MESES_REF,set:v=>{MESES_REF=v;},input:'ni-meses',items:'lst-meses',cnt:'cnt-meses',field:'mes',noun:'mês'},
@@ -1573,14 +1625,15 @@ function renderCfg(key){
   el.innerHTML=list.map((item,i)=>{const u=DB.filter(r=>r[c.field]===item).length;
     return `<div class="cfg-item"><span class="cfg-item-name">${escHtml(item)}</span>
       ${u>0?`<span class="cfg-item-usage">${u} uso${u>1?'s':''}</span>`:''}
-      <button class="cfg-item-del" data-remove-cfg-key="${escAttr(key)}" data-remove-cfg-idx="${i}" ${u>0?`disabled title="${u} em uso"`:''}>${u>0?'Lock':'X'}</button>
+      ${c.readonly?'':`<button class="cfg-item-del" data-remove-cfg-key="${escAttr(key)}" data-remove-cfg-idx="${i}" ${u>0?`disabled title="${u} em uso"`:''}>${u>0?'Lock':'X'}</button>`}
     </div>`;}).join('');
 }
 function renderAllCfg(){
   Object.keys(CFG).forEach(renderCfg);
 }
 async function addCfg(key){
-  const c=CFG[key],inp=document.getElementById(c.input),val=inp.value.trim();
+  const c=CFG[key];if(c.readonly)return;
+  const inp=document.getElementById(c.input),val=inp.value.trim();
   if(!val){inp.focus();return;}
   if(c.list().some(x=>x.toLowerCase()===val.toLowerCase())){toast(`"${val}" já existe.`,'err');inp.focus();return;}
   c.set([...c.list(),val]);inp.value='';renderCfg(key);fillSelects();
@@ -1588,7 +1641,8 @@ async function addCfg(key){
   toast(`"${val}" adicionado(a)!`);inp.focus();
 }
 async function removeCfg(key,idx){
-  const c=CFG[key],list=c.list(),item=list[idx];
+  const c=CFG[key];if(c.readonly)return;
+  const list=c.list(),item=list[idx];
   const u=DB.filter(r=>r[c.field]===item).length;
   if(u>0){toast(`"${item}" está em uso em ${u} contrato(s).`,'err');return;}
   c.set(list.filter((_,i)=>i!==idx));renderCfg(key);fillSelects();

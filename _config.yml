@@ -1,7 +1,7 @@
 # GitHub Pages (Jekyll): arquivos internos que ficam no repositório mas não são publicados.
 exclude:
   - README.md
-  - HISTORICO_MELHORIAS.md
+  - CLAUDE.md
   - REGRAS_CARDS_TEMPO.md
   - TESTE_MANUAL_15MIN.md
   - firestore.rules

@@ -92,6 +92,96 @@ async function saveUser(event){
     setStatus(message,'error');
   }
 }
+/* ============================================================
+   ADVOGADOS — lista única em meta/lists.ADVS
+   Lida pelo Comercial (contratos.adv, ranking/fotos) e pelo
+   Relacionamento (relacionamento_interacoes.advogado).
+   ============================================================ */
+let advogados=[];
+let editingAdv=null;
+const listsRef=()=>adminDb.collection('meta').doc('lists');
+async function loadAdvogados(){
+  const snap=await listsRef().get();
+  const lista=snap.exists?snap.data()?.ADVS:null;
+  advogados=Array.isArray(lista)?lista.filter(nome=>typeof nome==='string'&&nome.trim()):[];
+  renderAdvogados();
+}
+function renderAdvogados(){
+  const list=byId('adv-list');
+  if(!adminUser){list.innerHTML='';return;}
+  if(!advogados.length){list.innerHTML='<div class="user-card"><div><strong>Nenhum advogado cadastrado</strong><small>Use Novo advogado para cadastrar o primeiro.</small></div></div>';return;}
+  list.innerHTML=advogados.map((nome,index)=>{
+    if(editingAdv===nome){
+      return `<article class="user-card"><form class="adv-edit" data-edit-form="${index}"><input type="text" value="${escapeAttr(nome)}" maxlength="40" aria-label="Novo nome"><button class="admin-button muted" type="button" data-cancel-edit>Cancelar</button><button class="admin-button primary" type="submit">Salvar</button></form><div></div></article>`;
+    }
+    return `<article class="user-card"><div><strong>${escapeHtml(nome)}</strong><small>Comercial · Relacionamento</small></div><div class="user-access"><button class="admin-link" data-edit-adv="${index}" type="button">Editar</button><button class="admin-link danger" data-remove-adv="${index}" type="button">Remover</button></div></article>`;
+  }).join('');
+  list.querySelectorAll('[data-edit-adv]').forEach(button=>button.addEventListener('click',()=>{editingAdv=advogados[Number(button.dataset.editAdv)];renderAdvogados();list.querySelector('.adv-edit input')?.focus();}));
+  list.querySelectorAll('[data-remove-adv]').forEach(button=>button.addEventListener('click',()=>removeAdvogado(advogados[Number(button.dataset.removeAdv)])));
+  list.querySelectorAll('[data-cancel-edit]').forEach(button=>button.addEventListener('click',()=>{editingAdv=null;renderAdvogados();}));
+  list.querySelectorAll('[data-edit-form]').forEach(form=>form.addEventListener('submit',event=>{event.preventDefault();renameAdvogado(advogados[Number(form.dataset.editForm)],form.querySelector('input').value);}));
+}
+function normalizeAdvName(value){return String(value||'').trim().replace(/\s+/g,' ');}
+function advExists(nome,except=''){return advogados.some(item=>item!==except&&item.toLowerCase()===nome.toLowerCase());}
+async function saveAdvList(next){await listsRef().set({ADVS:next},{merge:true});advogados=next;}
+function openAdvForm(){byId('adv-form').hidden=false;byId('adv-name').value='';byId('adv-name').focus();}
+function closeAdvForm(){byId('adv-form').hidden=true;byId('adv-name').value='';}
+async function addAdvogado(event){
+  event.preventDefault();
+  const nome=normalizeAdvName(byId('adv-name').value);
+  if(!nome){byId('adv-name').focus();return;}
+  if(advExists(nome)){setStatus(`"${nome}" já está cadastrado.`,'error');return;}
+  try{await saveAdvList([...advogados,nome]);closeAdvForm();renderAdvogados();setStatus(`Advogado "${nome}" adicionado.`,'ok');}
+  catch(error){console.error(error);setStatus('Não foi possível salvar a lista de advogados.','error');}
+}
+async function commitInChunks(refs,data){
+  for(let start=0;start<refs.length;start+=450){
+    const batch=adminDb.batch();
+    refs.slice(start,start+450).forEach(ref=>batch.update(ref,data));
+    await batch.commit();
+  }
+}
+async function renameAdvogado(antigo,novoBruto){
+  const novo=normalizeAdvName(novoBruto);
+  if(!novo||novo===antigo){editingAdv=null;renderAdvogados();return;}
+  if(advExists(novo,antigo)){setStatus(`"${novo}" já está cadastrado.`,'error');return;}
+  if(!confirm(`Renomear "${antigo}" para "${novo}"? Contratos, contatos do Relacionamento e a foto serão atualizados.`))return;
+  try{
+    setStatus('Atualizando registros...');
+    const [contratos,interacoes]=await Promise.all([
+      adminDb.collection('contratos').where('adv','==',antigo).get(),
+      adminDb.collection('relacionamento_interacoes').where('advogado','==',antigo).get()
+    ]);
+    await commitInChunks(contratos.docs.map(doc=>doc.ref),{adv:novo});
+    await commitInChunks(interacoes.docs.map(doc=>doc.ref),{advogado:novo});
+    const photosRef=adminDb.collection('meta').doc('photos');
+    const photosSnap=await photosRef.get();
+    const photos=photosSnap.exists?photosSnap.data()||{}:{};
+    if(photos[antigo]&&!photos[novo]){
+      const FieldPath=firebase.firestore.FieldPath;
+      await photosRef.update(new FieldPath(novo),photos[antigo],new FieldPath(antigo),firebase.firestore.FieldValue.delete());
+    }
+    await saveAdvList(advogados.map(item=>item===antigo?novo:item));
+    editingAdv=null;renderAdvogados();
+    setStatus(`"${antigo}" renomeado para "${novo}" · ${contratos.size} contrato(s) e ${interacoes.size} contato(s) atualizados.`,'ok');
+  }catch(error){
+    console.error(error);
+    setStatus('Não foi possível concluir a renomeação. Parte dos registros pode ter sido atualizada; tente novamente para completar.','error');
+  }
+}
+async function removeAdvogado(nome){
+  try{
+    const emUso=await adminDb.collection('contratos').where('adv','==',nome).limit(1).get();
+    if(!emUso.empty){setStatus(`"${nome}" está em uso em contratos do Comercial e não pode ser removido. Renomeie, se necessário.`,'error');return;}
+    if(!confirm(`Remover "${nome}" da lista de advogados?`))return;
+    await saveAdvList(advogados.filter(item=>item!==nome));
+    renderAdvogados();setStatus(`Advogado "${nome}" removido.`,'ok');
+  }catch(error){
+    console.error(error);
+    setStatus('Não foi possível remover o advogado.','error');
+  }
+}
+
 function startAdmin(){
   const app=firebase.apps.length?firebase.app():firebase.initializeApp(window.OB_FIREBASE_CONFIG);
   adminAuth=firebase.auth(app);adminDb=firebase.firestore(app);
@@ -99,11 +189,12 @@ function startAdmin(){
   byId('admin-auth-forgot').addEventListener('click',async()=>{try{await adminAuth.sendPasswordResetEmail(byId('admin-auth-email').value.trim());setAuthError('Enviamos um link de recuperação para seu email.');}catch(error){setAuthError(authMessage(error));}});
   byId('admin-logout').addEventListener('click',async()=>{await adminAuth.signOut();await window.OBFirestoreCache?.clearAndReload(adminDb);});
   byId('new-user').addEventListener('click',()=>openEditor());byId('delete-user').addEventListener('click',deleteUser);byId('cancel-user').addEventListener('click',closeEditor);byId('user-form').addEventListener('submit',saveUser);
+  byId('new-adv').addEventListener('click',openAdvForm);byId('cancel-adv').addEventListener('click',closeAdvForm);byId('adv-form').addEventListener('submit',addAdvogado);
   adminAuth.onAuthStateChanged(async user=>{
     adminUser=user||null;byId('admin-user').textContent=user?.email||'';byId('admin-logout').hidden=!user;
     if(!user){
-      users=[];
-      renderUsers();
+      users=[];advogados=[];editingAdv=null;
+      renderUsers();renderAdvogados();
       closeEditor();
       setAuthOpen(true);
       window.OBAuthHint?.update(null);
@@ -120,6 +211,7 @@ function startAdmin(){
       setAuthOpen(false);
       setStatus(`A conta logada (${currentUserEmail}) não possui permissão de proprietário. Verifique se o e-mail está em meta/security -> adminEmails.`,'error');
       byId('new-user').disabled=true;
+      byId('new-adv').disabled=true;advogados=[];renderAdvogados();
     };
     try{
       // meta/security só é legível por proprietários; para os demais a leitura é negada.
@@ -137,7 +229,9 @@ function startAdmin(){
       const isOwner=adminUids.includes(user.uid)||(currentUserEmail&&adminEmails.includes(currentUserEmail));
       if(!isOwner){denyOwner();return;}
       byId('new-user').disabled=false;
+      byId('new-adv').disabled=false;
       setAuthOpen(false);
+      loadAdvogados().catch(err=>{console.error('Erro ao carregar advogados:',err);setStatus('Não foi possível carregar a lista de advogados.','error');});
       try{
         await loadUsers();
         setStatus('Acesso de proprietário confirmado.');

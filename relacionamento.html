@@ -19,22 +19,43 @@
     <a href="index.html" class="brand-logo-link" aria-label="Voltar ao painel inicial"><img class="ob-logo" src="assets/logo-relacionamento.png" alt="Oliveira & Benedet Advogados Associados — Great Place To Work Certified"></a>
     <div class="brand-divider"></div>
     <div class="brand-ctx">
-      <h1>Comercial &amp; Relacionamento</h1>
+      <h1>Relacionamento</h1>
       <div class="sub">Ativação &amp; mineração de carteira</div>
     </div>
     <div class="spacer"></div>
+    <div class="periodbar" id="globalPeriod" aria-label="Período">
+      <div class="month-pill active" id="monthPill">
+        <button type="button" id="monthPrev" title="Mês anterior" aria-label="Mês anterior">‹</button>
+        <button type="button" id="monthLabel" class="month-label" title="Filtrar por este mês"></button>
+        <button type="button" id="monthNext" title="Próximo mês" aria-label="Próximo mês">›</button>
+      </div>
+      <div class="period" id="period">
+        <button data-p="7">7 dias</button>
+        <button data-p="30">30 dias</button>
+        <button data-p="90">90 dias</button>
+        <button data-p="all">Tudo</button>
+      </div>
+      <div class="period-range" id="periodRange">
+        <input type="date" id="periodFrom" aria-label="Data inicial" title="De">
+        <span>até</span>
+        <input type="date" id="periodTo" aria-label="Data final" title="Até">
+        <button type="button" id="periodClear" title="Limpar datas" aria-label="Limpar datas">×</button>
+      </div>
+    </div>
     <div class="auth-controls">
       <span class="auth-user" id="authUser" title=""></span>
       <button class="btn sm" id="authLogout">Sair</button>
     </div>
   </div>
-  <div class="tabs" id="tabs">
-    <button class="tab active" data-view="dash">Visão geral</button>
-    <button class="tab" data-view="sdr">Por SDR</button>
-    <button class="tab" data-view="acoes">Trabalho do dia</button>
-    <button class="tab" data-view="inter">Interações</button>
-    <button class="tab" data-view="cli">Clientes</button>
-    <button class="tab" data-view="cfg">Configurações</button>
+  <div class="tabsrow">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-view="dash">Visão geral</button>
+      <button class="tab" data-view="sdr">Por SDR</button>
+      <button class="tab" data-view="acoes">Trabalho do dia</button>
+      <button class="tab" data-view="inter">Interações</button>
+      <button class="tab" data-view="cli">Clientes</button>
+      <button class="tab" data-view="cfg">Configurações</button>
+    </div>
   </div>
 </div>
 
@@ -47,25 +68,29 @@
         <div class="eyebrow">Painel de resultados</div>
         <h2>Visão geral</h2>
       </div>
-      <div class="spacer"></div>
-      <div class="period" id="period">
-        <button data-p="7">7 dias</button>
-        <button data-p="30" class="active">30 dias</button>
-        <button data-p="90">90 dias</button>
-        <button data-p="all">Tudo</button>
-      </div>
     </div>
 
     <div class="kpis" id="kpis"></div>
 
-    <div class="grid2">
+    <div class="grid2 even">
       <div class="panel">
         <div class="panel-head"><h3>Funil de relacionamento</h3><span class="hint">do contato ao retorno</span></div>
         <div class="panel-body"><div class="funnel" id="funnel"></div></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><h3>Contatos por tipo</h3></div>
-        <div class="panel-body" id="byType"></div>
+        <div class="panel-head"><h3>Resultado da abordagem</h3><span class="hint">contatos no período</span></div>
+        <div class="panel-body" id="byResult"></div>
+      </div>
+    </div>
+
+    <div class="grid2 even">
+      <div class="panel">
+        <div class="panel-head"><h3>Interesse por serviço</h3></div>
+        <div class="panel-body" id="byService"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Atividade no período</h3><span class="hint">contatos por dia · em verde, conexões</span></div>
+        <div class="panel-body" id="daily"></div>
       </div>
     </div>
 
@@ -75,19 +100,25 @@
         <div class="panel-body" id="bySdr"></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><h3>Atividade no período</h3><span class="hint">contatos por dia</span></div>
-        <div class="panel-body" id="daily"></div>
+        <div class="panel-head"><h3>Por advogado</h3><span class="hint">interessados · contratados</span></div>
+        <div class="panel-body" id="byAdv"></div>
       </div>
     </div>
 
-    <div class="grid2">
+    <div class="grid2 even">
       <div class="panel">
-        <div class="panel-head"><h3>Conquistas</h3><span class="hint">ativações &amp; indicações com data</span></div>
+        <div class="panel-head"><h3>Conquistas</h3>
+          <div class="wf-pills" id="winsFilter" role="group" aria-label="Filtrar conquistas">
+            <button type="button" class="wf-pill on" data-f="">Todas</button>
+            <button type="button" class="wf-pill" data-f="ativado">Ativações</button>
+            <button type="button" class="wf-pill" data-f="contratado">Contratados</button>
+          </div>
+        </div>
         <div class="panel-body" id="wins"></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><h3>Interesse por serviço</h3></div>
-        <div class="panel-body" id="byService"></div>
+        <div class="panel-head"><h3>Contatos por tipo</h3></div>
+        <div class="panel-body" id="byType"></div>
       </div>
     </div>
   </section>
@@ -101,12 +132,6 @@
       </div>
       <div class="spacer"></div>
       <select id="sdrPick" class="rowbtn" style="padding:9px 12px;min-width:150px" onchange="renderSdr()"></select>
-      <div class="period" id="periodSdr">
-        <button data-p="7">7 dias</button>
-        <button data-p="30" class="active">30 dias</button>
-        <button data-p="90">90 dias</button>
-        <button data-p="all">Tudo</button>
-      </div>
     </div>
     <div id="sdrContent"></div>
   </section>
@@ -153,6 +178,18 @@
         <option value="inbound">Cliente nos contatou</option>
       </select>
       <select id="interFilterSdr" class="rowbtn" style="padding:10px 12px" onchange="renderInter()"></select>
+      <div class="fseg" id="interFilterConexao" title="Como foi o contato" aria-label="Como foi o contato">
+        <button type="button" data-v="" class="active">Todos</button>
+        <button type="button" data-v="1">Falamos</button>
+        <button type="button" data-v="0">Não atendeu</button>
+      </div>
+      <div class="fseg" id="interFilterResultado" title="Resultado da abordagem" aria-label="Resultado da abordagem">
+        <button type="button" data-v="" class="active">Todos</button>
+        <button type="button" data-v="ativado">✓ Ativado</button>
+        <button type="button" data-v="acompanhar">↻ Acompanhar</button>
+        <button type="button" data-v="contratado">Contratado</button>
+        <button type="button" data-v="nao_contratado">Não contratado</button>
+      </div>
     </div>
     <div class="tablewrap">
       <div class="tscroll">
@@ -355,6 +392,10 @@
             <select id="iServico"></select>
           </div>
         </div>
+        <div class="field" id="advWrap" style="display:none">
+          <label>Advogado responsável</label>
+          <select id="iAdvogado"></select>
+        </div>
         <div class="field">
           <label>Disse que indicaria o escritório?</label>
           <div class="pills" data-pill="indicaria">
@@ -372,7 +413,11 @@
           <div class="pills segwrap" data-pill="ativado">
             <div class="pill" data-v="ativado">✓ Cliente ativado</div>
             <div class="pill" data-v="acompanhar">↻ Acompanhar depois</div>
-            <div class="pill" data-v="nenhum">— Sem retorno</div>
+            <select id="iContratacao" class="pill-select" aria-label="Contratação" required>
+              <option value="">Contratação…</option>
+              <option value="contratado">Contratado</option>
+              <option value="nao_contratado">Não contratado</option>
+            </select>
           </div>
         </div>
       </div>

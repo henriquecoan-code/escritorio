@@ -49,6 +49,18 @@
       </form>
     </aside>
   </section>
+  <section class="admin-grid adv-grid">
+    <div class="admin-panel">
+      <div class="panel-head"><div><p class="eyebrow">Equipe jurídica</p><h2>Advogados</h2></div><button class="admin-button" id="new-adv" type="button">Novo advogado</button></div>
+      <form id="adv-form" class="adv-form" hidden>
+        <input id="adv-name" type="text" placeholder="Nome do advogado" maxlength="40" autocomplete="off">
+        <button class="admin-button muted" id="cancel-adv" type="button">Cancelar</button>
+        <button class="admin-button primary" type="submit">Adicionar</button>
+      </form>
+      <div id="adv-list" class="user-list"></div>
+      <p class="adv-hint">Lista única usada no Comercial (contratos e ranking) e no Relacionamento (advogado responsável). Renomear atualiza os registros existentes.</p>
+    </div>
+  </section>
 </main>
 
 <div class="admin-auth-overlay auth-overlay open" id="admin-auth-overlay">
