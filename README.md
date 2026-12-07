@@ -148,7 +148,7 @@ Mesmo padrão do Comercial: pill `‹ Mês Ano ›` (abre no mês atual), **7 / 
 
 ### Abas
 
-- **Visão geral**: indicadores (Contatos, Taxa de conexão, Clientes ativados, **Contratados** com taxa de conversão, Indicações, Interesse, Satisfação), cada um com a **variação vs período anterior** (mês anterior, mesmos N dias antes ou intervalo equivalente; contagens em %, taxas em p.p.; não aparece em "Tudo"). Painéis, 2 por linha, nesta ordem:
+- **Visão geral**: indicadores (Contatos, Taxa de conexão, Clientes ativados, **Contratados** com taxa de conversão, Indicações, Interesse, Satisfação), com o detalhe do período no rodapé de cada card (sem comparação com o período anterior). Painéis, 2 por linha, nesta ordem:
   1. Funil de relacionamento (Contatos → Conexões → Interesse → Clientes ativados → Indicações geradas → Contratados) · Resultado da abordagem
   2. Interesse por serviço · Atividade no período (barras por dia: contatos em dourado, conexões em verde)
   3. Desempenho por SDR · Por advogado (interessados × contratados)
@@ -546,7 +546,7 @@ Branch `relacionamento021226`.
 
 - Layout em **2 tabelas por linha, metade da largura cada**, nesta ordem: Funil · Resultado da abordagem / Interesse por serviço · Atividade no período / Desempenho por SDR · Por advogado / Conquistas · Contatos por tipo.
 - Novo indicador **Contratados** (com taxa de conversão sobre as conexões).
-- Cada indicador mostra a **variação vs período anterior** (mês anterior, mesmos N dias antes ou intervalo equivalente; contagens em %, taxas em p.p.).
+- Os indicadores chegaram a mostrar a variação vs período anterior no rodapé; essa comparação foi **removida** — o rodapé de cada card mostra só o detalhe do próprio período.
 - **Funil**: "Ativações + indicações" separado em *Clientes ativados* e *Indicações geradas*; nova etapa final *Contratados*.
 - Novos painéis **Resultado da abordagem** e **Por advogado** (interessados × contratados).
 - **Atividade no período**: barras por dia (contatos em dourado, conexões em verde), com resumo de total, média e pico.

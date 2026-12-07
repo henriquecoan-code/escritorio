@@ -406,27 +406,6 @@ document.getElementById('periodFrom').addEventListener('change',onRangeChange);
 document.getElementById('periodTo').addEventListener('change',onRangeChange);
 document.getElementById('periodClear').addEventListener('click',()=>{periodFrom=periodTo='';monthMode=true;syncPeriodUI();renderPeriodViews();});
 syncPeriodUI();
-// Período anterior equivalente, para a comparação dos indicadores (null quando não se aplica).
-function prevPeriodTest(){
-  if(monthMode){const pm=shiftMonth(periodMonth,-1);return s=>!!s&&s.slice(0,7)===pm;}
-  if(hasCustomRange()){
-    if(!periodFrom)return null;
-    const from=parseD(periodFrom),to=periodTo?parseD(periodTo):new Date(new Date().setHours(0,0,0,0));
-    const len=Math.round((to-from)/864e5)+1;
-    const pEnd=new Date(from);pEnd.setDate(pEnd.getDate()-1);
-    const pStart=new Date(pEnd);pStart.setDate(pStart.getDate()-(len-1));
-    const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    const a=iso(pStart),b=iso(pEnd);
-    return s=>!!s&&s>=a&&s<=b;
-  }
-  if(period==='all')return null;
-  return s=>{const d=daysAgo(s);return d>period&&d<=period*2;};
-}
-function prevPeriodLabel(){
-  if(monthMode)return 'vs '+monthLabel(shiftMonth(periodMonth,-1)).split(' ')[0].toLowerCase();
-  if(hasCustomRange())return 'vs período anterior';
-  return `vs ${period} dias anteriores`;
-}
 
 /* ============================================================
    PILLS (toggle yes/no) genérico
@@ -676,37 +655,18 @@ function dashMetrics(I){
   m.taxaConv=m.conexoes?Math.round(contratadosInter.length/m.conexoes*100):0;
   return m;
 }
-// Variação vs período anterior: contagens em %, taxas em pontos percentuais.
-function deltaTag(cur,prev,rate){
-  if(prev==null)return '';
-  if(rate){
-    const d=cur-prev;
-    if(!d)return '<span class="delta flat">= igual</span>';
-    return `<span class="delta ${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d)} p.p.</span>`;
-  }
-  if(!prev)return cur?'<span class="delta up">▲ novo</span>':'<span class="delta flat">= igual</span>';
-  const d=Math.round((cur-prev)/prev*100);
-  if(!d)return '<span class="delta flat">= igual</span>';
-  return `<span class="delta ${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d)}%</span>`;
-}
-
 function renderDash(){
   const I=db.interacoes.filter(i=>inPeriod(i.data));
-  const prevTest=prevPeriodTest();
-  const P=prevTest?dashMetrics(db.interacoes.filter(i=>prevTest(i.data))):null;
   const M=dashMetrics(I);
-  const pv=k=>P?P[k]:null;
-  const vs=P?`<span class="vs">${prevPeriodLabel()}</span>`:'';
-  const foot=(txt,k,rate)=>`${txt}${P?`<div class="cmp">${deltaTag(M[k],pv(k),rate)} ${vs}</div>`:''}`;
 
   document.getElementById('kpis').innerHTML=`
-    ${kpi('Contatos realizados',M.contatos,'navy',foot(`${M.conexoes} com conexão`,'contatos'))}
-    ${kpi('Taxa de conexão',M.taxaConex+'<small>%</small>','',foot(`${M.conexoes} de ${M.contatos}`,'taxaConex',true))}
-    ${kpi('Clientes ativados',M.ativClientes,'good',foot(M.ativClientes?'retorno positivo':'—','ativClientes'))}
-    ${kpi('Contratados',M.contratados,'good',foot(`conversão: ${M.taxaConv}% das conexões`,'contratados'))}
-    ${kpi('Indicações geradas',M.indic,'good',foot(`${M.promotores} promotores`,'indic'))}
-    ${kpi('Interesse em serviços',M.interesse,'',foot(`em ${M.conexoes} conversas`,'interesse'))}
-    ${kpi('Satisfação na ligação',M.taxaFeliz+'<small>%</small>','',foot(`serviço: ${M.taxaSatis}%`,'taxaFeliz',true))}
+    ${kpi('Contatos realizados',M.contatos,'navy',`${M.conexoes} com conexão`)}
+    ${kpi('Taxa de conexão',M.taxaConex+'<small>%</small>','',`${M.conexoes} de ${M.contatos}`)}
+    ${kpi('Clientes ativados',M.ativClientes,'good',M.ativClientes?'retorno positivo':'—')}
+    ${kpi('Contratados',M.contratados,'good',`conversão: ${M.taxaConv}% das conexões`)}
+    ${kpi('Indicações geradas',M.indic,'good',`${M.promotores} promotores`)}
+    ${kpi('Interesse em serviços',M.interesse,'',`em ${M.conexoes} conversas`)}
+    ${kpi('Satisfação na ligação',M.taxaFeliz+'<small>%</small>','',`serviço: ${M.taxaSatis}%`)}
   `;
 
   // Funil
